@@ -208,32 +208,42 @@ export default function WASDControls({
       }
     }
     
-    // Shelf collision detection - Get actual shelf positions from store
-    // Note: This should be replaced with dynamic shelf data from the store
-    // For now, only check collision with the actual shelf at (0,0,0)
-    const actualShelves = [
-      { x: 0, z: 0 } // Only the one shelf that actually exists
-    ];
+    // Comprehensive shelf collision detection
+    // Shelf components: 3 horizontal layers (4.1×1.1), back panel (4×0.2), side supports (0.2×1.2)
+    const shelf = { x: 0, z: 0 }; // Shelf position
     
-    for (const shelf of actualShelves) {
-      const shelfHalfWidth = 2.1; // Shelf width is 4.1, so half is 2.05, add small buffer
-      const shelfHalfDepth = 0.8; // Shelf depth is 1.1, so half is 0.55, add buffer for collision
+    // Main shelf collision box - covers all horizontal layers and extends to back panel
+    const shelfHalfWidth = 2.1; // Half of 4.1 width + small buffer
+    const shelfFullDepth = 0.75; // From front edge to back panel (1.1/2 + 0.65 back panel offset)
+    
+    // Check collision with main shelf volume
+    if (newPosition.x >= shelf.x - shelfHalfWidth && 
+        newPosition.x <= shelf.x + shelfHalfWidth &&
+        newPosition.z >= shelf.z - shelfFullDepth && 
+        newPosition.z <= shelf.z + 0.6 && // Front edge buffer
+        newPosition.y <= 4) { // Check collision up to shelf height
       
-      if (newPosition.x >= shelf.x - shelfHalfWidth && 
-          newPosition.x <= shelf.x + shelfHalfWidth &&
-          newPosition.z >= shelf.z - shelfHalfDepth && 
-          newPosition.z <= shelf.z + shelfHalfDepth &&
-          newPosition.y <= 4) { // Check collision up to shelf height
-        
-        // Check which axis to block
-        if (Math.abs(newPosition.x - currentPos.x) > Math.abs(newPosition.z - currentPos.z)) {
-          // Block X movement
-          newPosition.x = currentPos.x;
-        } else {
-          // Block Z movement  
-          newPosition.z = currentPos.z;
-        }
-        break; // Exit loop once collision is detected and handled
+      // Check which axis to block
+      if (Math.abs(newPosition.x - currentPos.x) > Math.abs(newPosition.z - currentPos.z)) {
+        // Block X movement
+        newPosition.x = currentPos.x;
+      } else {
+        // Block Z movement  
+        newPosition.z = currentPos.z;
+      }
+    }
+    
+    // Additional collision for side supports (extend beyond main shelf width)
+    if (newPosition.y <= 4) {
+      // Left side support collision
+      if (newPosition.x >= -2.15 && newPosition.x <= -1.95 &&
+          newPosition.z >= shelf.z - 0.65 && newPosition.z <= shelf.z + 0.65) {
+        newPosition.x = currentPos.x;
+      }
+      // Right side support collision  
+      if (newPosition.x >= 1.95 && newPosition.x <= 2.15 &&
+          newPosition.z >= shelf.z - 0.65 && newPosition.z <= shelf.z + 0.65) {
+        newPosition.x = currentPos.x;
       }
     }
     

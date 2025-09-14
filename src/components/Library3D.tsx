@@ -125,7 +125,6 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
   isReorganizeMode?: boolean;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { selectNote, openEditor } = useAppStore();
   
   // Create wood textures for shelves
   const shelfTexture = useMemo(() => {
@@ -153,10 +152,6 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
 
   // Removed floating animation to prevent phasing through ground
 
-  const handleNoteClick = (noteId: string) => {
-    selectNote(noteId);
-    openEditor(noteId);
-  };
 
   // Register shelf for raycasting
   React.useEffect(() => {
@@ -276,7 +271,11 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
           const positionOnShelf = index % booksPerShelf;
           
           // Calculate Y position based on shelf layer (0=bottom, 1=middle, 2=top)
-          const yPositions = [0.3, 1.8, 3.3]; // Heights for each shelf layer
+          // Shelf surfaces are at Y: 0, 1.5, 3.0 with thickness 0.3
+          // Books need to sit ON TOP of shelves, so add half book height + shelf thickness
+          const shelfSurfaceHeights = [0.15, 1.65, 3.15]; // Top of each shelf surface
+          const bookHeight = 1.4;
+          const yPositions = shelfSurfaceHeights.map(height => height + bookHeight/2); // Center books above shelf
           const yPos = yPositions[shelfLayer % 3] || yPositions[0];
           
           // Add slight random rotation for natural look
@@ -291,7 +290,6 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
                   yPos,
                   -0.2 + (Math.floor(positionOnShelf / 4) * 0.1)
                 ]}
-                onClick={() => handleNoteClick(note.id)}
                 registerObject={registerObject}
               />
             </group>
@@ -326,38 +324,66 @@ function getNotebookMaterial(note: any) {
 }
 
 // 3D Notebook Component - Realistic textured notebooks
-function Notebook({ note, position, onClick, registerObject }: { 
+function Notebook({ note, position, registerObject }: { 
   note: any; 
   position: [number, number, number]; 
-  onClick: () => void;
   registerObject?: (obj: THREE.Object3D) => void;
 }) {
-  const meshRef = useRef<THREE.Group>(null);
-  const [hovered, setHovered] = React.useState(false);
+  const groupRef = useRef<THREE.Group>(null);
+  const spineRef = useRef<THREE.Mesh>(null);
+  const frontCoverRef = useRef<THREE.Mesh>(null);
+  const backCoverRef = useRef<THREE.Mesh>(null);
 
   const bookMaterial = getNotebookMaterial(note);
   
-  console.log('Rendering notebook:', note.title, 'at position:', position);
+  console.log('Rendering notebook:', note?.title || 'NO TITLE', 'at position:', position);
   console.log('Note data:', note);
   console.log('Book material:', bookMaterial);
+  
+  if (!note) {
+    console.error('Notebook component received null/undefined note!');
+    return null;
+  }
+  
+  if (!note.title) {
+    console.error('Note missing title:', note);
+    return null;
+  }
 
+  // Add crosshair-based hover detection
+  const { camera, raycaster: sceneRaycaster } = useThree();
+  
   useFrame(() => {
-    if (meshRef.current) {
-      // Subtle hover animation
-      const scale = hovered ? 1.05 : 1;
-      meshRef.current.scale.lerp(new THREE.Vector3(scale, scale, scale), 0.1);
+    // Cast ray from crosshair (center of screen) to detect hover
+    if (sceneRaycaster && camera && groupRef.current) {
+      sceneRaycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const intersects = sceneRaycaster.intersectObjects([
+        spineRef.current, 
+        frontCoverRef.current, 
+        backCoverRef.current
+      ].filter(Boolean) as THREE.Object3D[], false);
       
-      // Slight tilt when hovered for better visibility
-      const rotationY = hovered ? 0.1 : 0;
-      meshRef.current.rotation.y = THREE.MathUtils.lerp(meshRef.current.rotation.y, rotationY, 0.1);
+      const isHovered = intersects.length > 0;
+      
+      // Apply hover animation to the entire notebook group
+      const scale = isHovered ? 1.05 : 1;
+      const rotationY = isHovered ? 0.1 : 0;
+      
+      // Animate the entire group instead of individual components
+      groupRef.current.scale.lerp(new THREE.Vector3(scale, scale, scale), 0.1);
+      groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, rotationY, 0.1);
     }
   });
 
-  // Register object for raycasting and set userData
+  // Register clickable objects for raycasting
   React.useEffect(() => {
-    if (meshRef.current && registerObject) {
-      meshRef.current.userData = { noteId: note.id };
-      registerObject(meshRef.current);
+    if (registerObject) {
+      [spineRef, frontCoverRef, backCoverRef].forEach(ref => {
+        if (ref.current) {
+          ref.current.userData = { noteId: note.id };
+          registerObject(ref.current);
+        }
+      });
     }
   }, [note.id, registerObject]);
   
@@ -382,21 +408,22 @@ function Notebook({ note, position, onClick, registerObject }: {
     return Math.abs(hash) / 2147483647;
   }, [note.title]);
   
-  // Notebook dimensions - more realistic proportions
-  const width = 0.6;
-  const height = 0.8 + stableRandom2 * 0.3;
-  const thickness = 0.12 + stableRandom1 * 0.08;
+  // Notebook dimensions - library style (spine facing forward)
+  const thickness = 0.12 + stableRandom1 * 0.08; // Book thickness (depth)
+  const width = 0.8 + stableRandom2 * 0.2; // Book width (spine to spine)
+  const height = 1.4; // Full shelf height (from shelf to next shelf)
 
   return (
     <group
-      ref={meshRef}
+      ref={groupRef}
       position={position}
-      onClick={onClick}
-      onPointerOver={() => setHovered(true)}
-      onPointerOut={() => setHovered(false)}
     >
-      {/* Front Cover */}
-      <Box args={[width, height, 0.02]} position={[0, 0, thickness/2]}>
+      {/* Front Cover - positioned correctly for spine-forward view */}
+      <Box 
+        ref={frontCoverRef}
+        args={[0.02, height, width]} 
+        position={[thickness/2, 0, 0]}
+      >
         <meshStandardMaterial 
           color={bookMaterial.color}
           roughness={bookMaterial.leather ? 0.8 : 0.6}
@@ -404,8 +431,12 @@ function Notebook({ note, position, onClick, registerObject }: {
         />
       </Box>
       
-      {/* Back Cover */}
-      <Box args={[width, height, 0.02]} position={[0, 0, -thickness/2]}>
+      {/* Back Cover - positioned correctly for spine-forward view */}
+      <Box 
+        ref={backCoverRef}
+        args={[0.02, height, width]} 
+        position={[-thickness/2, 0, 0]}
+      >
         <meshStandardMaterial 
           color={bookMaterial.color}
           roughness={bookMaterial.leather ? 0.8 : 0.6}
@@ -413,8 +444,12 @@ function Notebook({ note, position, onClick, registerObject }: {
         />
       </Box>
       
-      {/* Spine */}
-      <Box args={[0.02, height, thickness]} position={[-width/2, 0, 0]}>
+      {/* Spine - facing the user (front face) */}
+      <Box 
+        ref={spineRef}
+        args={[thickness, height, 0.02]} 
+        position={[0, 0, width/2]}
+      >
         <meshStandardMaterial 
           color={bookMaterial.color}
           roughness={0.9}
@@ -422,8 +457,8 @@ function Notebook({ note, position, onClick, registerObject }: {
         />
       </Box>
       
-      {/* Pages */}
-      <Box args={[width * 0.95, height * 0.95, thickness * 0.9]} position={[0.01, 0, 0]}>
+      {/* Pages - internal book pages */}
+      <Box args={[thickness * 0.9, height * 0.95, width * 0.9]} position={[0, 0, 0]}>
         <meshStandardMaterial 
           color="#F8F6F0"
           roughness={0.9}
@@ -431,21 +466,29 @@ function Notebook({ note, position, onClick, registerObject }: {
         />
       </Box>
       
-      {/* Title on spine */}
+      {/* Title on spine - now facing forward with proper Z offset */}
       <Text
-        position={[-width/2 + 0.01, 0, 0]}
-        fontSize={0.06}
+        position={[0, 0, width/2 + 0.03]}
+        fontSize={0.08}
         color="#DAA520"
         anchorX="center"
         anchorY="middle"
-        maxWidth={thickness * 0.8}
-        rotation={[0, Math.PI/2, Math.PI/2]}
+        maxWidth={height * 0.8}
+        rotation={[0, 0, Math.PI/2]}
+        renderOrder={1}
       >
         {note.title.toUpperCase()}
       </Text>
       
-      {/* Page edges (visible from the side) */}
-      <Box args={[0.01, height * 0.95, thickness * 0.9]} position={[width/2 - 0.005, 0, 0]}>
+      {/* Page edges (visible from the sides) */}
+      <Box args={[0.01, height * 0.95, width * 0.9]} position={[thickness/2 - 0.005, 0, 0]}>
+        <meshStandardMaterial 
+          color="#F0EDE6"
+          roughness={1.0}
+          metalness={0.0}
+        />
+      </Box>
+      <Box args={[0.01, height * 0.95, width * 0.9]} position={[-thickness/2 + 0.005, 0, 0]}>
         <meshStandardMaterial 
           color="#F0EDE6"
           roughness={1.0}
@@ -453,9 +496,9 @@ function Notebook({ note, position, onClick, registerObject }: {
         />
       </Box>
       
-      {/* Bookmark ribbon (for important notes) */}
+      {/* Bookmark ribbon (for important notes) - adjusted for spine-forward orientation */}
       {note.tags?.includes('important') && (
-        <Box args={[0.03, height * 0.6, 0.005]} position={[0, height * 0.2, thickness/2 + 0.01]}>
+        <Box args={[thickness * 0.1, height * 0.6, 0.005]} position={[0, height * 0.2, width/2 + 0.02]}>
           <meshStandardMaterial 
             color="#DC143C"
             roughness={0.7}
@@ -464,17 +507,17 @@ function Notebook({ note, position, onClick, registerObject }: {
         </Box>
       )}
       
-      {/* Elastic band (for work notes) */}
+      {/* Elastic band (for work notes) - adjusted for spine-forward orientation */}
       {note.tags?.includes('work') && (
         <>
-          <Box args={[width + 0.02, 0.02, 0.01]} position={[0, 0, thickness/2 + 0.01]}>
+          <Box args={[thickness + 0.02, 0.02, 0.01]} position={[0, 0, width/2 + 0.02]}>
             <meshStandardMaterial 
               color="#2F2F2F"
               roughness={0.8}
               metalness={0.0}
             />
           </Box>
-          <Box args={[0.02, height + 0.02, 0.01]} position={[0, 0, thickness/2 + 0.01]}>
+          <Box args={[0.02, height + 0.02, 0.01]} position={[0, 0, width/2 + 0.02]}>
             <meshStandardMaterial 
               color="#2F2F2F"
               roughness={0.8}
@@ -484,11 +527,11 @@ function Notebook({ note, position, onClick, registerObject }: {
         </>
       )}
       
-      {/* Corner protectors (for personal notes) */}
+      {/* Corner protectors (for personal notes) - adjusted for spine-forward orientation */}
       {note.tags?.includes('personal') && (
         <>
-          {[[-width/2, height/2], [width/2, height/2], [-width/2, -height/2], [width/2, -height/2]].map((pos, i) => (
-            <Box key={i} args={[0.08, 0.08, 0.01]} position={[pos[0], pos[1], thickness/2 + 0.005]}>
+          {[[-thickness/2, height/2], [thickness/2, height/2], [-thickness/2, -height/2], [thickness/2, -height/2]].map((pos, i) => (
+            <Box key={i} args={[0.08, 0.08, 0.01]} position={[pos[0], pos[1], width/2 + 0.005]}>
               <meshStandardMaterial 
                 color="#B8860B"
                 roughness={0.3}
@@ -873,24 +916,29 @@ function Scene() {
   }, [gl.domElement, handleCrosshairClick]);
 
 
-  // Group notes by shelf
+  // Group notes by shelf - FORCE all notes to the default shelf for now
   const notesByShelf = React.useMemo(() => {
     const grouped: { [shelfId: string]: any[] } = {};
     shelves.forEach(shelf => {
-      grouped[shelf.id] = notes.filter(note => 
-        shelf.notes.includes(note.id)
-      );
+      // For debugging: assign ALL notes to the first shelf
+      if (shelf.id === 'default-shelf') {
+        grouped[shelf.id] = notes; // Assign all notes to default shelf
+        console.log(`FORCED: Shelf ${shelf.id} now has ${notes.length} notes:`, notes.map(n => n.title));
+      } else {
+        grouped[shelf.id] = [];
+      }
     });
+    console.log('All shelves:', shelves);
+    console.log('All notes:', notes);
+    console.log('Forced notes by shelf:', grouped);
     return grouped;
   }, [shelves, notes]);
 
-  // Get floating notes (not assigned to any shelf)
+  // Get floating notes (not assigned to any shelf) - FORCE empty for now
   const floatingNotes = React.useMemo(() => {
-    const assignedNoteIds = new Set();
-    shelves.forEach(shelf => {
-      shelf.notes.forEach((noteId: string) => assignedNoteIds.add(noteId));
-    });
-    return notes.filter(note => !assignedNoteIds.has(note.id));
+    // Force no floating notes since we're assigning all to default shelf
+    console.log('FORCED: No floating notes');
+    return [];
   }, [shelves, notes]);
 
   return (
