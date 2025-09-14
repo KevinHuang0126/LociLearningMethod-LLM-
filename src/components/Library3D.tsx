@@ -272,6 +272,12 @@ function Scene() {
   const notes = useNotes();
   const { selectNote, openEditor } = useAppStore();
 
+  // Reach distance for interaction (in units)
+  const REACH_DISTANCE = 5;
+
+  // State for out-of-reach feedback
+  const [outOfReachMessage, setOutOfReachMessage] = React.useState<string | null>(null);
+
   // Raycasting for crosshair selection
   const raycaster = useRef(new THREE.Raycaster());
   const intersectableObjects = useRef<THREE.Object3D[]>([]);
@@ -283,11 +289,24 @@ function Scene() {
     const intersects = raycaster.current.intersectObjects(intersectableObjects.current, true);
     
     if (intersects.length > 0) {
-      const intersected = intersects[0].object;
+      const intersected = intersects[0];
+      const intersectedObject = intersected.object;
+      
+      // Calculate distance from camera to the intersected point
+      const distance = camera.position.distanceTo(intersected.point);
+      
+      // Check if the object is within reach
+      if (distance > REACH_DISTANCE) {
+        // Object is too far away - provide feedback
+        setOutOfReachMessage(`Too far away! Move closer (${distance.toFixed(1)}/${REACH_DISTANCE} units)`);
+        // Clear message after 2 seconds
+        setTimeout(() => setOutOfReachMessage(null), 2000);
+        return;
+      }
       
       // Find the note or shelf data from the intersected object
-      const noteId = intersected.userData?.noteId;
-      const shelfId = intersected.userData?.shelfId;
+      const noteId = intersectedObject.userData?.noteId;
+      const shelfId = intersectedObject.userData?.shelfId;
       
       if (noteId) {
         selectNote(noteId);
@@ -390,6 +409,20 @@ function Scene() {
         jumpForce={5}
         boundarySize={50}
       />
+
+      {/* Out of reach message */}
+      {outOfReachMessage && (
+        <Text
+          position={[0, 10, -5]}
+          fontSize={0.5}
+          color="#ff4444"
+          anchorX="center"
+          anchorY="middle"
+          maxWidth={10}
+        >
+          {outOfReachMessage}
+        </Text>
+      )}
     </>
   );
 }
