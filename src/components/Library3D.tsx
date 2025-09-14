@@ -6,6 +6,7 @@ import WASDControls from './WASDControls';
 import NoteEditor from './NoteEditor';
 import { FloorPlanView } from './FloorPlanView';
 import GameOverlay from './GameOverlay';
+import LibrarianChat from './LibrarianChat';
 import { useShelves, useNotes, useAppStore } from '../store';
 import { createWoodFloorTexture, createWoodWallTexture, createWoodRoofTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
 
@@ -855,7 +856,7 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
   );
 }
 
-function Scene() {
+function Scene({ onOpenLibrarianChat }: { onOpenLibrarianChat: () => void }) {
   const { camera, gl } = useThree();
   const shelves = useShelves();
   const notes = useNotes();
@@ -896,15 +897,19 @@ function Scene() {
       // Find the note or shelf data from the intersected object
       const noteId = intersectedObject.userData?.noteId;
       const shelfId = intersectedObject.userData?.shelfId;
+      const deskId = intersectedObject.userData?.deskId;
       
       if (noteId) {
         selectNote(noteId);
         openEditor(noteId);
       } else if (shelfId) {
         console.log('Selected shelf:', shelfId);
+      } else if (deskId === 'librarian-desk') {
+        // Open librarian chat when clicking on the librarian desk
+        onOpenLibrarianChat();
       }
     }
-  }, [camera, selectNote, openEditor]);
+  }, [camera, selectNote, openEditor, onOpenLibrarianChat]);
 
   // Handle delete key for selected note
   const handleDeleteNote = useCallback((event: KeyboardEvent) => {
@@ -1047,6 +1052,7 @@ export default function Library3D() {
   const { createNote, createShelf } = useAppStore();
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const [showGameOverlay, setShowGameOverlay] = useState(false);
+  const [showLibrarianChat, setShowLibrarianChat] = useState(false);
 
   const handleCreateNote = () => {
     createNote({
@@ -1105,7 +1111,7 @@ export default function Library3D() {
         className="bg-gradient-to-b from-gray-800 to-gray-900"
       >
         <Suspense fallback={null}>
-          <Scene />
+          <Scene onOpenLibrarianChat={() => setShowLibrarianChat(true)} />
         </Suspense>
       </Canvas>
 
@@ -1128,6 +1134,12 @@ export default function Library3D() {
           className="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
         >
           Floor Plan View
+        </button>
+        <button
+          onClick={() => setShowLibrarianChat(true)}
+          className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
+        >
+          📚 Ask Librarian
         </button>
       </div>
 
@@ -1153,6 +1165,7 @@ export default function Library3D() {
             <div>• WASD to move, Space to jump</div>
             <div>• N: Create note, M: Create shelf</div>
             <div>• R: Open floor plan view</div>
+            <div>• Click librarian desk to ask questions</div>
           </div>
         </div>
       </div>
@@ -1166,6 +1179,12 @@ export default function Library3D() {
       <GameOverlay 
         isVisible={showGameOverlay} 
         onClose={() => setShowGameOverlay(false)} 
+      />
+
+      {/* Librarian Chat */}
+      <LibrarianChat 
+        isOpen={showLibrarianChat} 
+        onClose={() => setShowLibrarianChat(false)} 
       />
 
       {/* Note Editor */}

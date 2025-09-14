@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auth Debug Test</title>
+</head>
+<body>
+    <h1>Authentication Debug Test</h1>
+    <div id="output"></div>
+    
+    <script>
+        // Test the hash function that's used in the auth store
+        async function simpleHash(password) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password + 'loci-salt-2025');
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        
+        async function testAuth() {
+            const output = document.getElementById('output');
+            
+            // Test password hashing
+            const testPassword = 'testpass123';
+            const hash1 = await simpleHash(testPassword);
+            const hash2 = await simpleHash(testPassword);
+            
+            output.innerHTML += `<p>Password: ${testPassword}</p>`;
+            output.innerHTML += `<p>Hash 1: ${hash1}</p>`;
+            output.innerHTML += `<p>Hash 2: ${hash2}</p>`;
+            output.innerHTML += `<p>Hashes match: ${hash1 === hash2}</p>`;
+            
+            // Check localStorage
+            const authStorage = localStorage.getItem('loci-auth-storage');
+            output.innerHTML += `<p>Auth Storage: ${authStorage ? 'Found' : 'Not found'}</p>`;
+            
+            if (authStorage) {
+                try {
+                    const parsed = JSON.parse(authStorage);
+                    output.innerHTML += `<p>Stored users: ${parsed.state?.users?.length || 0}</p>`;
+                    if (parsed.state?.users?.length > 0) {
+                        output.innerHTML += `<p>First user: ${JSON.stringify(parsed.state.users[0], null, 2)}</p>`;
+                    }
+                } catch (e) {
+                    output.innerHTML += `<p>Error parsing storage: ${e.message}</p>`;
+                }
+            }
+        }
+        
+        testAuth();
+    </script>
+</body>
+</html>
