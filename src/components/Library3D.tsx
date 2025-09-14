@@ -222,26 +222,52 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
         {shelf.name}
       </Text>
 
-      {/* Notes on Shelf */}
-      {notes.map((note, index) => (
-        <NoteBook
-          key={note.id}
-          note={note}
-          position={[
-            -1.5 + (index % 4) * 0.8,
-            0.3,
-            -0.2 + (Math.floor(index / 4) * 0.1)
-          ]}
-          onClick={() => handleNoteClick(note.id)}
-          registerObject={registerObject}
-        />
-      ))}
+      {/* Notes on Shelf - Realistic stacking */}
+      {notes.map((note, index) => {
+        const notesPerRow = 5;
+        const row = Math.floor(index / notesPerRow);
+        const col = index % notesPerRow;
+        
+        // Calculate position with proper spacing and stacking
+        const xSpacing = 0.7; // Space between notebooks
+        const startX = -(notesPerRow - 1) * xSpacing / 2; // Center the row
+        const x = startX + col * xSpacing;
+        const y = 0.25 + (row * 0.02); // Stack height with slight offset
+        const z = -0.3 + (row * 0.15); // Move back rows slightly back
+        
+        // Add slight random rotation for natural look
+        const rotationY = (index * 0.1) % 0.2 - 0.1; // Small random rotation
+        
+        return (
+          <group key={note.id} rotation={[0, rotationY, 0]}>
+            <Notebook
+              note={note}
+              position={[x, y, z]}
+              onClick={() => handleNoteClick(note.id)}
+              registerObject={registerObject}
+            />
+          </group>
+        );
+      })}
     </group>
   );
 }
 
-// 3D Note Book Component - Realistic leather-bound books
-function NoteBook({ note, position, onClick, registerObject }: { 
+// Helper function to get notebook material properties
+function getNotebookMaterial(note: any) {
+  if (note.tags?.includes('important')) {
+    return { color: '#8B0000', leather: true }; // Deep red leather
+  } else if (note.tags?.includes('work')) {
+    return { color: '#2F4F4F', leather: false }; // Dark slate cloth
+  } else if (note.tags?.includes('personal')) {
+    return { color: '#4682B4', leather: true }; // Steel blue leather
+  } else {
+    return { color: '#8B4513', leather: true }; // Saddle brown leather
+  }
+}
+
+// 3D Notebook Component - Realistic textured notebooks
+function Notebook({ note, position, onClick, registerObject }: { 
   note: any; 
   position: [number, number, number]; 
   onClick: () => void;
@@ -250,15 +276,19 @@ function NoteBook({ note, position, onClick, registerObject }: {
   const meshRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = React.useState(false);
 
+  console.log('Rendering notebook:', note.title, 'at position:', position);
+
+  const bookMaterial = getNotebookMaterial(note);
+
   useFrame(() => {
     if (meshRef.current) {
       // Subtle hover animation
       const scale = hovered ? 1.05 : 1;
       meshRef.current.scale.lerp(new THREE.Vector3(scale, scale, scale), 0.1);
       
-      // Slight tilt when hovered
-      const rotation = hovered ? 0.05 : 0;
-      meshRef.current.rotation.z = THREE.MathUtils.lerp(meshRef.current.rotation.z, rotation, 0.1);
+      // Slight tilt when hovered for better visibility
+      const rotationY = hovered ? 0.1 : 0;
+      meshRef.current.rotation.y = THREE.MathUtils.lerp(meshRef.current.rotation.y, rotationY, 0.1);
     }
   });
 
@@ -269,31 +299,16 @@ function NoteBook({ note, position, onClick, registerObject }: {
       registerObject(meshRef.current);
     }
   }, [note.id, registerObject]);
-
-  // Realistic book colors - leather and cloth bindings
-  const getBookMaterial = () => {
-    if (note.tags?.includes('important')) {
-      return { color: '#8B0000', leather: true }; // Deep red leather
-    } else if (note.tags?.includes('work')) {
-      return { color: '#2F4F4F', leather: false }; // Dark slate cloth
-    } else if (note.tags?.includes('personal')) {
-      return { color: '#4682B4', leather: true }; // Steel blue leather
-    } else {
-      return { color: '#8B4513', leather: true }; // Saddle brown leather
-    }
-  };
-
-  const bookMaterial = getBookMaterial();
   
-  // Stable random values based on note ID to prevent re-render issues
+  // Stable random values for consistent sizing
   const stableRandom1 = useMemo(() => {
     let hash = 0;
     for (let i = 0; i < note.id.length; i++) {
       const char = note.id.charCodeAt(i);
       hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32-bit integer
+      hash = hash & hash;
     }
-    return Math.abs(hash) / 2147483647; // Normalize to 0-1
+    return Math.abs(hash) / 2147483647;
   }, [note.id]);
   
   const stableRandom2 = useMemo(() => {
@@ -306,8 +321,10 @@ function NoteBook({ note, position, onClick, registerObject }: {
     return Math.abs(hash) / 2147483647;
   }, [note.title]);
   
-  const thickness = 0.15 + stableRandom1 * 0.1; // Stable varying book thickness
-  const height = 0.9 + stableRandom2 * 0.2; // Stable varying book height
+  // Notebook dimensions - more realistic proportions
+  const width = 0.6;
+  const height = 0.8 + stableRandom2 * 0.3;
+  const thickness = 0.12 + stableRandom1 * 0.08;
 
   return (
     <group
@@ -317,68 +334,109 @@ function NoteBook({ note, position, onClick, registerObject }: {
       onPointerOver={() => setHovered(true)}
       onPointerOut={() => setHovered(false)}
     >
-      {/* Main Book Body */}
-      <Box args={[0.5, height, thickness]}>
+      {/* Front Cover */}
+      <Box args={[width, height, 0.02]} position={[0, 0, thickness/2]}>
         <meshStandardMaterial 
           color={bookMaterial.color}
           roughness={bookMaterial.leather ? 0.8 : 0.6}
           metalness={0.02}
-          bumpScale={bookMaterial.leather ? 0.02 : 0.01}
         />
       </Box>
       
-      {/* Book Spine Details */}
-      <Box args={[0.52, height * 0.9, thickness * 0.8]} position={[0, 0, 0]}>
+      {/* Back Cover */}
+      <Box args={[width, height, 0.02]} position={[0, 0, -thickness/2]}>
         <meshStandardMaterial 
-          color={bookMaterial.leather ? '#654321' : '#2F2F2F'}
+          color={bookMaterial.color}
+          roughness={bookMaterial.leather ? 0.8 : 0.6}
+          metalness={0.02}
+        />
+      </Box>
+      
+      {/* Spine */}
+      <Box args={[0.02, height, thickness]} position={[-width/2, 0, 0]}>
+        <meshStandardMaterial 
+          color={bookMaterial.color}
           roughness={0.9}
           metalness={0.01}
         />
       </Box>
       
-      {/* Gold Spine Decoration */}
-      <Box args={[0.53, 0.05, thickness * 0.9]} position={[0, height * 0.3, 0]}>
+      {/* Pages */}
+      <Box args={[width * 0.95, height * 0.95, thickness * 0.9]} position={[0.01, 0, 0]}>
         <meshStandardMaterial 
-          color="#DAA520"
-          roughness={0.2}
-          metalness={0.8}
-          emissive="#B8860B"
-          emissiveIntensity={0.1}
-        />
-      </Box>
-      <Box args={[0.53, 0.05, thickness * 0.9]} position={[0, -height * 0.3, 0]}>
-        <meshStandardMaterial 
-          color="#DAA520"
-          roughness={0.2}
-          metalness={0.8}
-          emissive="#B8860B"
-          emissiveIntensity={0.1}
+          color="#F8F6F0"
+          roughness={0.9}
+          metalness={0.0}
         />
       </Box>
       
-      {/* Book Title on Spine */}
+      {/* Title on spine */}
       <Text
-        position={[0, 0, thickness/2 + 0.01]}
+        position={[-width/2 + 0.01, 0, 0]}
         fontSize={0.06}
         color="#DAA520"
         anchorX="center"
         anchorY="middle"
-        maxWidth={0.4}
-        rotation={[0, 0, 0]}
+        maxWidth={thickness * 0.8}
+        rotation={[0, Math.PI/2, Math.PI/2]}
       >
         {note.title.toUpperCase()}
       </Text>
       
-      {/* Subtle pages effect */}
-      <Box args={[0.48, height * 0.95, thickness * 0.9]} position={[0.01, 0, 0]}>
+      {/* Page edges (visible from the side) */}
+      <Box args={[0.01, height * 0.95, thickness * 0.9]} position={[width/2 - 0.005, 0, 0]}>
         <meshStandardMaterial 
-          color="#FFF8DC"
-          roughness={0.9}
+          color="#F0EDE6"
+          roughness={1.0}
           metalness={0.0}
-          transparent
-          opacity={0.3}
         />
       </Box>
+      
+      {/* Bookmark ribbon (for important notes) */}
+      {note.tags?.includes('important') && (
+        <Box args={[0.03, height * 0.6, 0.005]} position={[0, height * 0.2, thickness/2 + 0.01]}>
+          <meshStandardMaterial 
+            color="#DC143C"
+            roughness={0.7}
+            metalness={0.1}
+          />
+        </Box>
+      )}
+      
+      {/* Elastic band (for work notes) */}
+      {note.tags?.includes('work') && (
+        <>
+          <Box args={[width + 0.02, 0.02, 0.01]} position={[0, 0, thickness/2 + 0.01]}>
+            <meshStandardMaterial 
+              color="#2F2F2F"
+              roughness={0.8}
+              metalness={0.0}
+            />
+          </Box>
+          <Box args={[0.02, height + 0.02, 0.01]} position={[0, 0, thickness/2 + 0.01]}>
+            <meshStandardMaterial 
+              color="#2F2F2F"
+              roughness={0.8}
+              metalness={0.0}
+            />
+          </Box>
+        </>
+      )}
+      
+      {/* Corner protectors (for personal notes) */}
+      {note.tags?.includes('personal') && (
+        <>
+          {[[-width/2, height/2], [width/2, height/2], [-width/2, -height/2], [width/2, -height/2]].map((pos, i) => (
+            <Box key={i} args={[0.08, 0.08, 0.01]} position={[pos[0], pos[1], thickness/2 + 0.005]}>
+              <meshStandardMaterial 
+                color="#B8860B"
+                roughness={0.3}
+                metalness={0.7}
+              />
+            </Box>
+          ))}
+        </>
+      )}
     </group>
   );
 }
