@@ -208,16 +208,14 @@ export default function WASDControls({
       }
     }
     
-    // Shelf collision detection
-    // Check collision with all shelves (assuming they're positioned in a grid)
-    const shelves = [
-      // Add shelf positions here - for now using common positions
-      { x: 0, z: 0 }, { x: 8, z: 0 }, { x: -8, z: 0 },
-      { x: 0, z: 8 }, { x: 8, z: 8 }, { x: -8, z: 8 },
-      { x: 0, z: -8 }, { x: 8, z: -8 }, { x: -8, z: -8 }
+    // Shelf collision detection - Get actual shelf positions from store
+    // Note: This should be replaced with dynamic shelf data from the store
+    // For now, only check collision with the actual shelf at (0,0,0)
+    const actualShelves = [
+      { x: 0, z: 0 } // Only the one shelf that actually exists
     ];
     
-    for (const shelf of shelves) {
+    for (const shelf of actualShelves) {
       const shelfHalfWidth = 2.1; // Shelf width is 4.1, so half is 2.05, add small buffer
       const shelfHalfDepth = 0.8; // Shelf depth is 1.1, so half is 0.55, add buffer for collision
       

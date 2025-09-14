@@ -268,33 +268,45 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
       </Text>
 
       {/* Notes on Shelves - Distributed across 3 layers */}
-      {notes.map((note, index) => {
-        const booksPerShelf = 4;
-        const shelfLayer = Math.floor(index / booksPerShelf);
-        const positionOnShelf = index % booksPerShelf;
-        
-        // Calculate Y position based on shelf layer (0=bottom, 1=middle, 2=top)
-        const yPositions = [0.3, 1.8, 3.3]; // Heights for each shelf layer
-        const yPos = yPositions[shelfLayer % 3] || yPositions[0];
-        
-        // Add slight random rotation for natural look
-        const rotationY = (index * 0.1) % 0.2 - 0.1;
-        
-        return (
-          <group key={note.id} rotation={[0, rotationY, 0]}>
-            <Notebook
-              note={note}
-              position={[
-                -1.5 + positionOnShelf * 0.8,
-                yPos,
-                -0.2 + (Math.floor(positionOnShelf / 4) * 0.1)
-              ]}
-              onClick={() => handleNoteClick(note.id)}
-              registerObject={registerObject}
-            />
-          </group>
-        );
-      })}
+      {notes && notes.length > 0 ? (
+        notes.map((note, index) => {
+          const booksPerShelf = 4;
+          const shelfLayer = Math.floor(index / booksPerShelf);
+          const positionOnShelf = index % booksPerShelf;
+          
+          // Calculate Y position based on shelf layer (0=bottom, 1=middle, 2=top)
+          const yPositions = [0.3, 1.8, 3.3]; // Heights for each shelf layer
+          const yPos = yPositions[shelfLayer % 3] || yPositions[0];
+          
+          // Add slight random rotation for natural look
+          const rotationY = (index * 0.1) % 0.2 - 0.1;
+          
+          return (
+            <group key={note.id} rotation={[0, rotationY, 0]}>
+              <Notebook
+                note={note}
+                position={[
+                  -1.5 + positionOnShelf * 0.8,
+                  yPos,
+                  -0.2 + (Math.floor(positionOnShelf / 4) * 0.1)
+                ]}
+                onClick={() => handleNoteClick(note.id)}
+                registerObject={registerObject}
+              />
+            </group>
+          );
+        })
+      ) : (
+        <Text
+          position={[0, 1.5, 0]}
+          fontSize={0.2}
+          color="#888888"
+          anchorX="center"
+          anchorY="middle"
+        >
+          No notes on this shelf
+        </Text>
+      )}
     </group>
   );
 }
@@ -322,9 +334,11 @@ function Notebook({ note, position, onClick, registerObject }: {
   const meshRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = React.useState(false);
 
-  console.log('Rendering notebook:', note.title, 'at position:', position);
-
   const bookMaterial = getNotebookMaterial(note);
+  
+  console.log('Rendering notebook:', note.title, 'at position:', position);
+  console.log('Note data:', note);
+  console.log('Book material:', bookMaterial);
 
   useFrame(() => {
     if (meshRef.current) {
