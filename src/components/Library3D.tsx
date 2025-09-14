@@ -125,6 +125,12 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const { selectNote, openEditor } = useAppStore();
+  
+  // Create wood textures for shelves
+  const shelfTexture = useMemo(() => createWoodFloorTexture(), []);
+  const wallTexture = useMemo(() => createWoodWallTexture(), []);
+  const normalMap = useMemo(() => createWoodNormalMap(), []);
+  const roughnessMap = useMemo(() => createWoodRoughnessMap(), []);
 
   useFrame((state) => {
     if (meshRef.current) {
@@ -148,31 +154,68 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
 
   return (
     <group position={[shelf.position.x, shelf.position.y, shelf.position.z]}>
-      {/* Shelf Base */}
+      {/* Shelf Base - Rich wood with texture */}
       <Box
         ref={meshRef}
-        args={[4, 0.2, 1]}
+        args={[4.2, 0.3, 1.2]}
         position={[0, 0, 0]}
       >
         <meshStandardMaterial 
-          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#8B4513"}
+          map={shelfTexture}
+          normalMap={normalMap}
+          roughnessMap={roughnessMap}
+          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#8B7355"}
           emissive={isSelected ? "#444400" : isReorganizeMode ? "#442200" : "#000000"}
+          roughness={0.8}
+          metalness={0.05}
         />
       </Box>
       
-      {/* Shelf Back */}
-      <Plane
-        args={[4, 2]}
-        position={[0, 1, -0.5]}
+      {/* Shelf Back Panel - Vertical wood grain */}
+      <Box
+        args={[4, 2.2, 0.2]}
+        position={[0, 1.1, -0.6]}
       >
-        <meshStandardMaterial color="#654321" side={THREE.DoubleSide} />
-      </Plane>
+        <meshStandardMaterial 
+          map={wallTexture}
+          normalMap={normalMap}
+          roughnessMap={roughnessMap}
+          color="#7A6B4F"
+          roughness={0.85}
+          metalness={0.05}
+        />
+      </Box>
+      
+      {/* Shelf Side Supports */}
+      <Box args={[0.2, 2.2, 1]} position={[-2, 1.1, 0]}>
+        <meshStandardMaterial 
+          map={wallTexture}
+          color="#6B5B3F"
+          roughness={0.9}
+          metalness={0.02}
+        />
+      </Box>
+      <Box args={[0.2, 2.2, 1]} position={[2, 1.1, 0]}>
+        <meshStandardMaterial 
+          map={wallTexture}
+          color="#6B5B3F"
+          roughness={0.9}
+          metalness={0.02}
+        />
+      </Box>
 
-      {/* Shelf Label */}
+      {/* Elegant Shelf Label Plaque */}
+      <Box args={[2, 0.4, 0.1]} position={[0, 2.4, -0.45]}>
+        <meshStandardMaterial 
+          color="#4A3C28"
+          roughness={0.3}
+          metalness={0.1}
+        />
+      </Box>
       <Text
-        position={[0, 1.5, -0.4]}
-        fontSize={0.3}
-        color="white"
+        position={[0, 2.4, -0.4]}
+        fontSize={0.2}
+        color="#D4AF37"
         anchorX="center"
         anchorY="middle"
       >
@@ -197,21 +240,25 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
   );
 }
 
-// 3D Note Book Component
+// 3D Note Book Component - Realistic leather-bound books
 function NoteBook({ note, position, onClick, registerObject }: { 
   note: any; 
   position: [number, number, number]; 
   onClick: () => void;
   registerObject?: (obj: THREE.Object3D) => void;
 }) {
-  const meshRef = useRef<THREE.Mesh>(null);
+  const meshRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = React.useState(false);
 
   useFrame(() => {
     if (meshRef.current) {
-      // Hover animation
-      const scale = hovered ? 1.1 : 1;
+      // Subtle hover animation
+      const scale = hovered ? 1.05 : 1;
       meshRef.current.scale.lerp(new THREE.Vector3(scale, scale, scale), 0.1);
+      
+      // Slight tilt when hovered
+      const rotation = hovered ? 0.05 : 0;
+      meshRef.current.rotation.z = THREE.MathUtils.lerp(meshRef.current.rotation.z, rotation, 0.1);
     }
   });
 
@@ -223,33 +270,116 @@ function NoteBook({ note, position, onClick, registerObject }: {
     }
   }, [note.id, registerObject]);
 
-  const bookColor = note.tags?.includes('important') ? '#FF6B6B' : 
-                   note.tags?.includes('work') ? '#4ECDC4' : 
-                   note.tags?.includes('personal') ? '#45B7D1' : '#95E1D3';
+  // Realistic book colors - leather and cloth bindings
+  const getBookMaterial = () => {
+    if (note.tags?.includes('important')) {
+      return { color: '#8B0000', leather: true }; // Deep red leather
+    } else if (note.tags?.includes('work')) {
+      return { color: '#2F4F4F', leather: false }; // Dark slate cloth
+    } else if (note.tags?.includes('personal')) {
+      return { color: '#4682B4', leather: true }; // Steel blue leather
+    } else {
+      return { color: '#8B4513', leather: true }; // Saddle brown leather
+    }
+  };
+
+  const bookMaterial = getBookMaterial();
+  
+  // Stable random values based on note ID to prevent re-render issues
+  const stableRandom1 = useMemo(() => {
+    let hash = 0;
+    for (let i = 0; i < note.id.length; i++) {
+      const char = note.id.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32-bit integer
+    }
+    return Math.abs(hash) / 2147483647; // Normalize to 0-1
+  }, [note.id]);
+  
+  const stableRandom2 = useMemo(() => {
+    let hash = 0;
+    for (let i = 0; i < note.title.length; i++) {
+      const char = note.title.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash;
+    }
+    return Math.abs(hash) / 2147483647;
+  }, [note.title]);
+  
+  const thickness = 0.15 + stableRandom1 * 0.1; // Stable varying book thickness
+  const height = 0.9 + stableRandom2 * 0.2; // Stable varying book height
 
   return (
-    <Box
+    <group
       ref={meshRef}
-      args={[0.6, 0.8, 0.1]}
       position={position}
       onClick={onClick}
       onPointerOver={() => setHovered(true)}
       onPointerOut={() => setHovered(false)}
     >
-      <meshStandardMaterial color={bookColor} />
+      {/* Main Book Body */}
+      <Box args={[0.5, height, thickness]}>
+        <meshStandardMaterial 
+          color={bookMaterial.color}
+          roughness={bookMaterial.leather ? 0.8 : 0.6}
+          metalness={0.02}
+          bumpScale={bookMaterial.leather ? 0.02 : 0.01}
+        />
+      </Box>
       
-      {/* Note Title on Book Spine */}
+      {/* Book Spine Details */}
+      <Box args={[0.52, height * 0.9, thickness * 0.8]} position={[0, 0, 0]}>
+        <meshStandardMaterial 
+          color={bookMaterial.leather ? '#654321' : '#2F2F2F'}
+          roughness={0.9}
+          metalness={0.01}
+        />
+      </Box>
+      
+      {/* Gold Spine Decoration */}
+      <Box args={[0.53, 0.05, thickness * 0.9]} position={[0, height * 0.3, 0]}>
+        <meshStandardMaterial 
+          color="#DAA520"
+          roughness={0.2}
+          metalness={0.8}
+          emissive="#B8860B"
+          emissiveIntensity={0.1}
+        />
+      </Box>
+      <Box args={[0.53, 0.05, thickness * 0.9]} position={[0, -height * 0.3, 0]}>
+        <meshStandardMaterial 
+          color="#DAA520"
+          roughness={0.2}
+          metalness={0.8}
+          emissive="#B8860B"
+          emissiveIntensity={0.1}
+        />
+      </Box>
+      
+      {/* Book Title on Spine */}
       <Text
-        position={[0, 0, 0.06]}
-        fontSize={0.08}
-        color="white"
+        position={[0, 0, thickness/2 + 0.01]}
+        fontSize={0.06}
+        color="#DAA520"
         anchorX="center"
         anchorY="middle"
-        maxWidth={0.5}
+        maxWidth={0.4}
+        rotation={[0, 0, 0]}
       >
-        {note.title}
+        {note.title.toUpperCase()}
       </Text>
-    </Box>
+      
+      {/* Subtle pages effect */}
+      <Box args={[0.48, height * 0.95, thickness * 0.9]} position={[0.01, 0, 0]}>
+        <meshStandardMaterial 
+          color="#FFF8DC"
+          roughness={0.9}
+          metalness={0.0}
+          transparent
+          opacity={0.3}
+        />
+      </Box>
+    </group>
   );
 }
 
