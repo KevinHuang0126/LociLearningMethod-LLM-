@@ -1,13 +1,128 @@
-import React, { Suspense, useRef, useMemo, useCallback } from 'react';
+import React, { useRef, useCallback, useState, useMemo, Suspense } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Text, Box, Plane } from '@react-three/drei';
-import { useAppStore, useShelves, useNotes } from '../store';
-import WASDControls from './WASDControls';
-import { createWoodFloorTexture, createWoodWallTexture, createWoodRoofTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
+import { Box, Plane, Text } from '@react-three/drei';
 import * as THREE from 'three';
+import WASDControls from './WASDControls';
+import NoteEditor from './NoteEditor';
+import { FloorPlanView } from './FloorPlanView';
+import { useShelves, useNotes, useAppStore } from '../store';
+import { createWoodFloorTexture, createWoodWallTexture, createWoodRoofTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
+
+
+// Librarian Booth Component
+function LibrarianBooth({ registerObject }: { registerObject?: (obj: THREE.Object3D) => void }) {
+  const deskRef = useRef<THREE.Mesh>(null);
+
+  // Register desk for collision detection
+  React.useEffect(() => {
+    if (deskRef.current && registerObject) {
+      deskRef.current.userData = { type: 'desk', deskId: 'librarian-desk' };
+      registerObject(deskRef.current);
+    }
+  }, [registerObject]);
+
+  return (
+    <group position={[12, 0, 12]} rotation={[0, Math.PI * 0.75, 0]}>
+      {/* Desk - much shorter */}
+      <Box ref={deskRef} args={[4, 1.5, 2]} position={[0, 0.75, 0]}>
+        <meshStandardMaterial 
+          color="#8B4513"
+          roughness={0.7}
+          metalness={0.2}
+        />
+      </Box>
+      
+      {/* Chair - smaller and lower */}
+      <group position={[1.5, 0, 0]} rotation={[0, Math.PI * 0.5, 0]}>
+        {/* Chair seat */}
+        <Box args={[0.8, 0.08, 0.8]} position={[0, 0.4, 0]}>
+          <meshStandardMaterial color="#654321" />
+        </Box>
+        {/* Chair back */}
+        <Box args={[0.8, 1, 0.08]} position={[0, 0.9, -0.36]}>
+          <meshStandardMaterial color="#654321" />
+        </Box>
+        {/* Chair legs */}
+        {[[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].map(([x, z], i) => (
+          <Box key={i} args={[0.08, 0.4, 0.08]} position={[x, 0.2, z]}>
+            <meshStandardMaterial color="#654321" />
+          </Box>
+        ))}
+      </group>
+      
+      {/* Name Plate - center of desk */}
+      <Text
+        position={[0, 1.6, 0]}
+        fontSize={0.25}
+        color="black"
+        anchorX="center"
+        anchorY="middle"
+      >
+        Librarian
+      </Text>
+      
+      {/* Small desk lamp - lower and smaller */}
+      <group position={[0.8, 1.5, 0.8]}>
+        {/* Lamp base */}
+        <Box args={[0.25, 0.08, 0.25]} position={[0, 0, 0]}>
+          <meshStandardMaterial color="#444444" />
+        </Box>
+        {/* Lamp stem */}
+        <Box args={[0.04, 0.4, 0.04]} position={[0, 0.2, 0]}>
+          <meshStandardMaterial color="#444444" />
+        </Box>
+        {/* Lamp shade */}
+        <Box args={[0.3, 0.2, 0.3]} position={[0, 0.5, 0]}>
+          <meshStandardMaterial color="#F5F5DC" />
+        </Box>
+        {/* Warm light */}
+        <pointLight 
+          position={[0, 0.4, 0]} 
+          intensity={1.2} 
+          color="#FFE4B5"
+          distance={4}
+          decay={2}
+        />
+      </group>
+
+      {/* Information sign - lower */}
+      <group position={[-1.5, 1.8, 0]} rotation={[0, Math.PI * 0.25, 0]}>
+        <Box args={[1, 0.6, 0.04]} position={[0, 0, 0]}>
+          <meshStandardMaterial color="#FFFFFF" />
+        </Box>
+        <Text
+          position={[0, 0.15, 0.025]}
+          fontSize={0.1}
+          color="black"
+          anchorX="center"
+          anchorY="middle"
+          maxWidth={0.8}
+        >
+          Need Help?
+        </Text>
+        <Text
+          position={[0, -0.08, 0.025]}
+          fontSize={0.07}
+          color="black"
+          anchorX="center"
+          anchorY="middle"
+          maxWidth={0.8}
+        >
+          Ask the Librarian
+        </Text>
+      </group>
+    </group>
+  );
+}
 
 // 3D Shelf Component
-function Shelf({ shelf, notes, registerObject }: { shelf: any; notes: any[]; registerObject?: (obj: THREE.Object3D) => void }) {
+function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeMode = false }: { 
+  shelf: any; 
+  notes: any[]; 
+  registerObject?: (obj: THREE.Object3D) => void;
+  isSelected?: boolean;
+  isReorganizeMode?: boolean;
+}) {
   const meshRef = useRef<THREE.Mesh>(null);
   const { selectNote, openEditor } = useAppStore();
 
@@ -39,7 +154,10 @@ function Shelf({ shelf, notes, registerObject }: { shelf: any; notes: any[]; reg
         args={[4, 0.2, 1]}
         position={[0, 0, 0]}
       >
-        <meshStandardMaterial color="#8B4513" />
+        <meshStandardMaterial 
+          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#8B4513"}
+          emissive={isSelected ? "#444400" : isReorganizeMode ? "#442200" : "#000000"}
+        />
       </Box>
       
       {/* Shelf Back */}
@@ -377,10 +495,10 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
               {/* Enhanced chandelier light to illuminate the entire room */}
               <pointLight 
                 position={[x, 6.5, z]} 
-                intensity={6.0} 
+                intensity={10.0} 
                 color="#FFE4B5"
-                distance={30}
-                decay={1.2}
+                distance={35}
+                decay={1.0}
                 castShadow
               />
             </group>
@@ -428,10 +546,10 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
           {/* Central chandelier light - brightest */}
           <pointLight 
             position={[0, 6.5, 0]} 
-            intensity={8.0} 
+            intensity={15.0} 
             color="#FFE4B5"
-            distance={40}
-            decay={1.0}
+            distance={45}
+            decay={0.8}
             castShadow
           />
         </group>
@@ -440,7 +558,6 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
   );
 }
 
-// Main 3D Scene Component
 function Scene() {
   const { camera, gl } = useThree();
   const shelves = useShelves();
@@ -487,11 +604,11 @@ function Scene() {
         selectNote(noteId);
         openEditor(noteId);
       } else if (shelfId) {
-        // Handle shelf selection if needed
         console.log('Selected shelf:', shelfId);
       }
     }
   }, [camera, selectNote, openEditor]);
+
 
   // Add click listener for crosshair selection
   React.useEffect(() => {
@@ -505,6 +622,7 @@ function Scene() {
     gl.domElement.addEventListener('click', handleClick);
     return () => gl.domElement.removeEventListener('click', handleClick);
   }, [gl.domElement, handleCrosshairClick]);
+
 
   // Group notes by shelf
   const notesByShelf = React.useMemo(() => {
@@ -560,8 +678,11 @@ function Scene() {
         playerHeight={1.8}
         gravity={12}
         jumpForce={5}
-        boundarySize={30}
+        boundarySize={28}
       />
+
+      {/* Librarian Booth */}
+      <LibrarianBooth registerObject={(obj) => intersectableObjects.current.push(obj)} />
 
       {/* Out of reach message */}
       {outOfReachMessage && (
@@ -583,9 +704,10 @@ function Scene() {
 
 // Main Library3D Component
 export default function Library3D() {
-  const { createNote, createShelf } = useAppStore();
-  const notes = useNotes();
   const shelves = useShelves();
+  const notes = useNotes();
+  const { createNote, createShelf } = useAppStore();
+  const [showFloorPlan, setShowFloorPlan] = useState(false);
 
   const handleCreateNote = () => {
     createNote({
@@ -613,6 +735,27 @@ export default function Library3D() {
     });
   };
 
+  // Keyboard shortcuts for creating notes, shelves, and reorganize mode
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Only trigger if not typing in an input field
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      if (event.key.toLowerCase() === 'n') {
+        handleCreateNote();
+      } else if (event.key.toLowerCase() === 'm') {
+        handleCreateShelf();
+      } else if (event.key.toLowerCase() === 'r') {
+        setShowFloorPlan(prev => !prev);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [notes.length, shelves.length]);
+
   return (
     <div className="h-screen w-full relative">
       {/* 3D Canvas */}
@@ -639,6 +782,12 @@ export default function Library3D() {
         >
           Create Shelf
         </button>
+        <button
+          onClick={() => setShowFloorPlan(true)}
+          className="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
+        >
+          Floor Plan View
+        </button>
       </div>
 
       {/* Crosshair Pointer */}
@@ -655,15 +804,25 @@ export default function Library3D() {
 
       {/* Info Panel */}
       <div className="absolute bottom-4 right-4 bg-black bg-opacity-50 text-white p-4 rounded-md">
-        <p className="text-sm">Notes: {notes.length}</p>
-        <p className="text-sm">Shelves: {shelves.length}</p>
-        <p className="text-xs mt-2 opacity-75">
-          Click to lock cursor • WASD to move • Mouse to look around
-        </p>
-        <p className="text-xs opacity-75">
-          Space/Shift for up/down • Crosshair to aim • Click notes to edit
-        </p>
+        <div className="text-sm text-gray-300 space-y-1">
+          <div>📚 Notes: {notes.length}</div>
+          <div>📖 Shelves: {shelves.length}</div>
+          <div className="mt-2 text-xs text-gray-400">
+            <div>• Click to interact with notes</div>
+            <div>• WASD to move, Space to jump</div>
+            <div>• N: Create note, M: Create shelf</div>
+            <div>• R: Open floor plan view</div>
+          </div>
+        </div>
       </div>
+
+      {/* Floor Plan View Modal */}
+      {showFloorPlan && (
+        <FloorPlanView onClose={() => setShowFloorPlan(false)} />
+      )}
+
+      {/* Note Editor */}
+      <NoteEditor />
     </div>
   );
 }

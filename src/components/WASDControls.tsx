@@ -181,6 +181,33 @@ export default function WASDControls({
     newPosition.x = Math.max(-halfBoundary, Math.min(halfBoundary, newPosition.x));
     newPosition.z = Math.max(-halfBoundary, Math.min(halfBoundary, newPosition.z));
     
+    // Librarian desk collision detection
+    // Desk is at position [12, 0, 12] with rotation 135 degrees and size [4, 1.5, 2]
+    const deskCenterX = 12;
+    const deskCenterZ = 12;
+    const deskHalfWidth = 2.5; // Extended collision box for safety
+    const deskHalfDepth = 2.5;
+    
+    // Check if new position would collide with desk
+    if (newPosition.x >= deskCenterX - deskHalfWidth && 
+        newPosition.x <= deskCenterX + deskHalfWidth &&
+        newPosition.z >= deskCenterZ - deskHalfDepth && 
+        newPosition.z <= deskCenterZ + deskHalfDepth &&
+        newPosition.y <= 3) { // Only check collision at desk height
+      
+      // Prevent movement into desk by keeping previous position
+      const currentPos = camera.position;
+      
+      // Check which axis to block
+      if (Math.abs(newPosition.x - currentPos.x) > Math.abs(newPosition.z - currentPos.z)) {
+        // Block X movement
+        newPosition.x = currentPos.x;
+      } else {
+        // Block Z movement  
+        newPosition.z = currentPos.z;
+      }
+    }
+    
     // Optional: Add a height ceiling
     const maxHeight = 20; // Maximum height player can reach
     newPosition.y = Math.min(maxHeight, newPosition.y);
