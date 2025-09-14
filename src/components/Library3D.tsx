@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Text, Box, Plane } from '@react-three/drei';
 import { useAppStore, useShelves, useNotes } from '../store';
 import WASDControls from './WASDControls';
-import { createWoodTexture, createWoodNormalMap } from '../utils/textureGenerator';
+import { createWoodFloorTexture, createWoodWallTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
 import * as THREE from 'three';
 
 // 3D Shelf Component
@@ -186,18 +186,21 @@ function FloatingNote({ note, registerObject }: { note: any; registerObject?: (o
 
 // Wooden Floor Component
 function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
-  const woodTexture = useMemo(() => createWoodTexture(), []);
+  const floorTexture = useMemo(() => createWoodFloorTexture(), []);
+  const wallTexture = useMemo(() => createWoodWallTexture(), []);
   const normalMap = useMemo(() => createWoodNormalMap(), []);
+  const roughnessMap = useMemo(() => createWoodRoughnessMap(), []);
 
   return (
     <group>
       {/* Main Wooden Floor */}
       <Plane args={[100, 100]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <meshStandardMaterial 
-          map={woodTexture}
+          map={floorTexture}
           normalMap={normalMap}
-          roughness={0.8}
-          metalness={0.1}
+          roughnessMap={roughnessMap}
+          roughness={0.9}
+          metalness={0.05}
         />
       </Plane>
       
@@ -220,33 +223,41 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
         {/* North wall */}
         <Box args={[boundarySize, 8, 1]} position={[0, 4, boundarySize / 2]}>
           <meshStandardMaterial 
-            color="#8B7355" 
-            roughness={0.8} 
-            metalness={0.1}
+            map={wallTexture}
+            normalMap={normalMap}
+            roughnessMap={roughnessMap}
+            roughness={0.85} 
+            metalness={0.05}
           />
         </Box>
         {/* South wall */}
         <Box args={[boundarySize, 8, 1]} position={[0, 4, -boundarySize / 2]}>
           <meshStandardMaterial 
-            color="#8B7355" 
-            roughness={0.8} 
-            metalness={0.1}
+            map={wallTexture}
+            normalMap={normalMap}
+            roughnessMap={roughnessMap}
+            roughness={0.85} 
+            metalness={0.05}
           />
         </Box>
         {/* East wall */}
         <Box args={[1, 8, boundarySize]} position={[boundarySize / 2, 4, 0]}>
           <meshStandardMaterial 
-            color="#8B7355" 
-            roughness={0.8} 
-            metalness={0.1}
+            map={wallTexture}
+            normalMap={normalMap}
+            roughnessMap={roughnessMap}
+            roughness={0.85} 
+            metalness={0.05}
           />
         </Box>
         {/* West wall */}
         <Box args={[1, 8, boundarySize]} position={[-boundarySize / 2, 4, 0]}>
           <meshStandardMaterial 
-            color="#8B7355" 
-            roughness={0.8} 
-            metalness={0.1}
+            map={wallTexture}
+            normalMap={normalMap}
+            roughnessMap={roughnessMap}
+            roughness={0.85} 
+            metalness={0.05}
           />
         </Box>
         
@@ -259,9 +270,11 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
             position={[(i - 2) * 10, 3, (boundarySize / 2) - 0.4]}
           >
             <meshStandardMaterial 
-              color="#A0845C" 
-              roughness={0.7} 
-              metalness={0.05}
+              map={wallTexture}
+              normalMap={normalMap}
+              roughnessMap={roughnessMap}
+              roughness={0.75} 
+              metalness={0.03}
             />
           </Box>
         ))}
@@ -274,9 +287,11 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
             position={[(i - 2) * 10, 3, (-boundarySize / 2) + 0.4]}
           >
             <meshStandardMaterial 
-              color="#A0845C" 
-              roughness={0.7} 
-              metalness={0.05}
+              map={wallTexture}
+              normalMap={normalMap}
+              roughnessMap={roughnessMap}
+              roughness={0.75} 
+              metalness={0.03}
             />
           </Box>
         ))}
@@ -289,9 +304,11 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
             position={[(boundarySize / 2) - 0.4, 3, (i - 2) * 10]}
           >
             <meshStandardMaterial 
-              color="#A0845C" 
-              roughness={0.7} 
-              metalness={0.05}
+              map={wallTexture}
+              normalMap={normalMap}
+              roughnessMap={roughnessMap}
+              roughness={0.75} 
+              metalness={0.03}
             />
           </Box>
         ))}
@@ -304,9 +321,11 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
             position={[(-boundarySize / 2) + 0.4, 3, (i - 2) * 10]}
           >
             <meshStandardMaterial 
-              color="#A0845C" 
-              roughness={0.7} 
-              metalness={0.05}
+              map={wallTexture}
+              normalMap={normalMap}
+              roughnessMap={roughnessMap}
+              roughness={0.75} 
+              metalness={0.03}
             />
           </Box>
         ))}
@@ -384,12 +403,29 @@ function Scene() {
 
   return (
     <>
-      {/* Lighting */}
-      <ambientLight intensity={0.8} />
-      <pointLight position={[10, 10, 10]} intensity={1.5} />
-      <pointLight position={[-10, 10, -10]} intensity={1.2} />
-      <pointLight position={[0, 15, 0]} intensity={1} />
-      <directionalLight position={[5, 10, 5]} intensity={0.8} />
+      {/* Warm, cozy lighting setup */}
+      <ambientLight intensity={0.4} color="#FFF8DC" /> {/* Warm ambient light */}
+      
+      {/* Main warm overhead lights */}
+      <pointLight position={[0, 12, 0]} intensity={1.2} color="#FFE4B5" castShadow />
+      <pointLight position={[15, 8, 15]} intensity={0.8} color="#FFEAA7" />
+      <pointLight position={[-15, 8, -15]} intensity={0.8} color="#FFEAA7" />
+      
+      {/* Cozy corner lights */}
+      <pointLight position={[20, 6, 0]} intensity={0.6} color="#FFD700" />
+      <pointLight position={[-20, 6, 0]} intensity={0.6} color="#FFD700" />
+      <pointLight position={[0, 6, 20]} intensity={0.6} color="#FFD700" />
+      <pointLight position={[0, 6, -20]} intensity={0.6} color="#FFD700" />
+      
+      {/* Soft directional light simulating window light */}
+      <directionalLight 
+        position={[10, 15, 5]} 
+        intensity={0.5} 
+        color="#FFF8DC"
+        castShadow
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+      />
 
       {/* Wooden Floor */}
       <WoodenFloor boundarySize={50} />
