@@ -28,6 +28,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getShelvesForNote: (noteId: string) => ipcRenderer.invoke('db:getShelvesForNote', noteId),
   },
   
+  // Claude API
+  claude: {
+    sendMessage: (apiKey: string, userQuery: string) => ipcRenderer.invoke('claude:sendMessage', { apiKey, userQuery }),
+  },
+
   // Auto-updater API
   updater: {
     checkForUpdates: () => ipcRenderer.invoke('updater:checkForUpdates'),
