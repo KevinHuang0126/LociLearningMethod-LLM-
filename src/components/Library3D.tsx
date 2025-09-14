@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import WASDControls from './WASDControls';
 import NoteEditor from './NoteEditor';
 import { FloorPlanView } from './FloorPlanView';
+import GameOverlay from './GameOverlay';
 import { useShelves, useNotes, useAppStore } from '../store';
 import { createWoodFloorTexture, createWoodWallTexture, createWoodRoofTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
 
@@ -956,6 +957,7 @@ export default function Library3D() {
   const notes = useNotes();
   const { createNote, createShelf } = useAppStore();
   const [showFloorPlan, setShowFloorPlan] = useState(false);
+  const [showGameOverlay, setShowGameOverlay] = useState(false);
 
   const handleCreateNote = () => {
     createNote({
@@ -983,7 +985,7 @@ export default function Library3D() {
     });
   };
 
-  // Keyboard shortcuts for creating notes, shelves, and reorganize mode
+  // Keyboard shortcuts for creating notes, shelves, reorganize mode, and ESC overlay
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       // Only trigger if not typing in an input field
@@ -991,7 +993,9 @@ export default function Library3D() {
         return;
       }
 
-      if (event.key.toLowerCase() === 'n') {
+      if (event.key === 'Escape') {
+        setShowGameOverlay(prev => !prev);
+      } else if (event.key.toLowerCase() === 'n') {
         handleCreateNote();
       } else if (event.key.toLowerCase() === 'm') {
         handleCreateShelf();
@@ -1068,6 +1072,12 @@ export default function Library3D() {
       {showFloorPlan && (
         <FloorPlanView onClose={() => setShowFloorPlan(false)} />
       )}
+
+      {/* Game Overlay (ESC Menu) */}
+      <GameOverlay 
+        isVisible={showGameOverlay} 
+        onClose={() => setShowGameOverlay(false)} 
+      />
 
       {/* Note Editor */}
       <NoteEditor />

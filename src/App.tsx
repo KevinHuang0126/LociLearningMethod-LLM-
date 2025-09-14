@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAppStore, useCurrentView, useNotes, useShelves } from './store';
+import { useAuth, useAuthActions } from './store/auth';
 import Library3D from './components/Library3D';
 import NoteEditor from './components/NoteEditor';
+import Login from './components/Login';
+import Register from './components/Register';
+import ProtectedRoute from './components/ProtectedRoute';
 
 // Extend the Window interface to include electronAPI
 declare global {
@@ -42,12 +46,18 @@ declare global {
 
 function App() {
   const [pingResponse, setPingResponse] = useState<string>('');
+  const [authView, setAuthView] = useState<'login' | 'register'>('login');
   const currentView = useCurrentView();
   const notes = useNotes();
   const shelves = useShelves();
   const { setCurrentView, createNote, openEditor } = useAppStore();
+  const { isAuthenticated, user } = useAuth();
+  const { checkAuthStatus, logout } = useAuthActions();
 
   useEffect(() => {
+    // Check authentication status on app load
+    checkAuthStatus();
+    
     // Test the IPC communication
     const testPing = async () => {
       try {
@@ -60,7 +70,7 @@ function App() {
     };
 
     testPing();
-  }, []);
+  }, [checkAuthStatus]);
 
   const handleCreateNote = () => {
     createNote({
@@ -71,49 +81,74 @@ function App() {
     });
   };
 
-  // Render different views based on current view
-  if (currentView === 'library') {
-    return <Library3D />;
+  // If not authenticated, show authentication screens
+  if (!isAuthenticated) {
+    if (authView === 'register') {
+      return <Register onSwitchToLogin={() => setAuthView('login')} />;
+    }
+    return <Login onSwitchToRegister={() => setAuthView('register')} />;
   }
 
-  if (currentView === 'editor') {
-    return <NoteEditor />;
-  }
-
-  if (currentView === 'settings') {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Settings</h1>
-            <p className="text-gray-600 dark:text-gray-300">Configure your 3D Note-Taking Application</p>
-          </div>
-          
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-white mb-4">Application Settings</h2>
-            <p className="text-gray-600 dark:text-gray-300">Settings panel coming soon...</p>
-            
-            <button
-              onClick={() => setCurrentView('library')}
-              className="mt-4 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
-            >
-              Back to Library
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Default dashboard view
+  // Use ProtectedRoute to wrap the main application content
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Loci Learning Method</h1>
-          <p className="text-gray-600 dark:text-gray-300">Your 3D Note-Taking Application</p>
+    <ProtectedRoute>
+      {/* Render different views based on current view */}
+      {currentView === 'library' && <Library3D />}
+      {currentView === 'editor' && <NoteEditor />}
+      
+      {currentView === 'settings' && (
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+          <div className="max-w-4xl mx-auto">
+            <div className="text-center mb-8">
+              <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Settings</h1>
+              <p className="text-gray-600 dark:text-gray-300">Configure your 3D Note-Taking Application</p>
+            </div>
+            
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
+              <h2 className="text-xl font-semibold text-gray-800 dark:text-white mb-4">Application Settings</h2>
+              <p className="text-gray-600 dark:text-gray-300">Settings panel coming soon...</p>
+              
+              <div className="mt-6 space-y-4">
+                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-md">
+                  <h3 className="font-medium text-blue-800 dark:text-blue-200 mb-2">Account Information</h3>
+                  <p className="text-blue-700 dark:text-blue-300 text-sm">
+                    Logged in as: <strong>{user?.username}</strong> ({user?.email})
+                  </p>
+                  <p className="text-blue-600 dark:text-blue-400 text-xs mt-1">
+                    Member since: {user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'Unknown'}
+                  </p>
+                </div>
+                
+                <div className="flex space-x-4">
+                  <button
+                    onClick={() => setCurrentView('library')}
+                    className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
+                  >
+                    Back to Library
+                  </button>
+                  
+                  <button
+                    onClick={logout}
+                    className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
+                  >
+                    Logout
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+      )}
+
+      {/* Default dashboard view */}
+      {currentView !== 'library' && currentView !== 'editor' && currentView !== 'settings' && (
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+          <div className="max-w-6xl mx-auto">
+            {/* Header */}
+            <div className="text-center mb-8">
+              <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Loci Learning Method</h1>
+              <p className="text-gray-600 dark:text-gray-300">Welcome back, {user?.username}!</p>
+            </div>
         
         {/* Navigation */}
         <div className="flex justify-center mb-6">
@@ -234,12 +269,14 @@ function App() {
           </div>
         </div>
         
-        <div className="mt-8 text-center text-sm text-gray-500 dark:text-gray-400">
-          <p>Loci Learning Method v0.1.0</p>
-          <p className="mt-1">Built with Electron, React, TypeScript, Vite, and Zustand</p>
+            <div className="mt-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              <p>Loci Learning Method v0.1.0</p>
+              <p className="mt-1">Built with Electron, React, TypeScript, Vite, and Zustand</p>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </ProtectedRoute>
   );
 }
 
