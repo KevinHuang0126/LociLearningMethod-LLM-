@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { librarianService, type LibrarianMessage } from '../services/librarian';
-import { useAppStore, useNotes, useShelves } from '../store';
+import { useNotes, useShelves } from '../store';
 
 interface LibrarianChatProps {
   isOpen: boolean;
@@ -19,7 +19,6 @@ export default function LibrarianChat({ isOpen, onClose }: LibrarianChatProps) {
   
   const notes = useNotes();
   const shelves = useShelves();
-  const { selectedNoteId } = useAppStore();
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -76,12 +75,7 @@ export default function LibrarianChat({ isOpen, onClose }: LibrarianChatProps) {
     setIsLoading(true);
 
     try {
-      await librarianService.askLibrarian(userMessage, {
-        notes,
-        shelves,
-        selectedNoteId: selectedNoteId || undefined,
-        userQuery: userMessage
-      });
+      await librarianService.askLibrarian(userMessage);
 
       // Update messages with the full conversation history
       setMessages(librarianService.getConversationHistory());

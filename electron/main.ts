@@ -186,6 +186,11 @@ const setupClaudeAPI = () => {
     const allNotes = dbService.getNotes();
     const allShelves = dbService.getShelves();
 
+    // Debug logging
+    console.log('Database query results:');
+    console.log(`Found ${allNotes.length} notes:`, allNotes.map(n => n.title));
+    console.log(`Found ${allShelves.length} shelves:`, allShelves.map(s => s.name));
+
     // Create comprehensive library context
     let libraryContext = `# Complete Library Overview\n\n`;
     
@@ -209,6 +214,8 @@ const setupClaudeAPI = () => {
       libraryContext += `- **Created:** ${createdDate.toLocaleDateString()}\n`;
       libraryContext += `- **Full Content:**\n${note.content}\n`;
     });
+
+    console.log('Library context being sent to Claude:', libraryContext.substring(0, 500) + '...');
 
     const systemPrompt = `You are a knowledgeable and helpful librarian in a 3D virtual library called "Loci Learning Method". You have complete access to all the notes and information in this library. Your role is to:
 

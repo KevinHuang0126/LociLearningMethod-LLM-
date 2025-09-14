@@ -134,6 +134,23 @@ export const useAppStore = create<AppState>()(
             createdAt: new Date(),
             updatedAt: new Date(),
           };
+          
+          // Save to Electron database
+          if ((window as any).electronAPI) {
+            const dbNote = {
+              id: newNote.id,
+              title: newNote.title,
+              content: newNote.content,
+              tags: newNote.tags.join(','),
+              position_x: newNote.position.x,
+              position_y: newNote.position.y,
+              position_z: newNote.position.z,
+              created_at: newNote.createdAt.toISOString(),
+              updated_at: newNote.updatedAt.toISOString(),
+            };
+            (window as any).electronAPI.db.createNote(dbNote);
+          }
+          
           set((state) => ({
             notes: [...state.notes, newNote],
           }));
@@ -141,15 +158,38 @@ export const useAppStore = create<AppState>()(
 
         updateNote: (id, updates) => {
           set((state) => ({
-            notes: state.notes.map((note) =>
-              note.id === id
-                ? { ...note, ...updates, updatedAt: new Date() }
-                : note
-            ),
+            notes: state.notes.map((note) => {
+              if (note.id === id) {
+                const updatedNote = { ...note, ...updates, updatedAt: new Date() };
+                
+                // Save to Electron database
+                if ((window as any).electronAPI) {
+                  const dbUpdates: any = {};
+                  if (updates.title) dbUpdates.title = updates.title;
+                  if (updates.content) dbUpdates.content = updates.content;
+                  if (updates.tags) dbUpdates.tags = updates.tags.join(',');
+                  if (updates.position) {
+                    dbUpdates.position_x = updates.position.x;
+                    dbUpdates.position_y = updates.position.y;
+                    dbUpdates.position_z = updates.position.z;
+                  }
+                  dbUpdates.updated_at = updatedNote.updatedAt.toISOString();
+                  (window as any).electronAPI.db.updateNote(id, dbUpdates);
+                }
+                
+                return updatedNote;
+              }
+              return note;
+            }),
           }));
         },
 
         deleteNote: (id) => {
+          // Delete from Electron database
+          if ((window as any).electronAPI) {
+            (window as any).electronAPI.db.deleteNote(id);
+          }
+          
           set((state) => ({
             notes: state.notes.filter((note) => note.id !== id),
             shelves: state.shelves.map((shelf) => ({

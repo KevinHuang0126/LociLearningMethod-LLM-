@@ -24,6 +24,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         getNotesForShelf: function (shelfId) { return ipcRenderer.invoke('db:getNotesForShelf', shelfId); },
         getShelvesForNote: function (noteId) { return ipcRenderer.invoke('db:getShelvesForNote', noteId); },
     },
+    // Claude API
+    claude: {
+        sendMessage: function (apiKey, userQuery) { return ipcRenderer.invoke('claude:sendMessage', { apiKey: apiKey, userQuery: userQuery }); },
+    },
     // Auto-updater API
     updater: {
         checkForUpdates: function () { return ipcRenderer.invoke('updater:checkForUpdates'); },

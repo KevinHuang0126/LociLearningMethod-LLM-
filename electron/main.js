@@ -40,6 +40,7 @@ import { autoUpdater } from 'electron-updater';
 import CrashHandler from './crashHandler.js';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import fetch from 'node-fetch';
 var __dirname = path.dirname(fileURLToPath(import.meta.url));
 var isDev = process.env.NODE_ENV === 'development';
 var mainWindow = null;
@@ -191,6 +192,114 @@ var setupAutoUpdater = function () {
         }
     });
 };
+var setupClaudeAPI = function () {
+    // Claude API IPC handler with full database access
+    ipcMain.handle('claude:sendMessage', function (_1, _a) { return __awaiter(void 0, [_1, _a], void 0, function (_, _b) {
+        var modelOptions, allNotes, allShelves, libraryContext, _i, allShelves_1, shelf, shelfNotes, systemPrompt, messages, _c, modelOptions_1, model, response, data, errorData, error_1;
+        var apiKey = _b.apiKey, userQuery = _b.userQuery;
+        return __generator(this, function (_d) {
+            switch (_d.label) {
+                case 0:
+                    modelOptions = [
+                        'claude-3-5-sonnet-20241022',
+                        'claude-3-5-sonnet-20240620',
+                        'claude-3-sonnet-20240229',
+                        'claude-3-haiku-20240307',
+                        'claude-3-opus-20240229'
+                    ];
+                    allNotes = dbService.getNotes();
+                    allShelves = dbService.getShelves();
+                    // Debug logging
+                    console.log('Database query results:');
+                    console.log("Found ".concat(allNotes.length, " notes:"), allNotes.map(function (n) { return n.title; }));
+                    console.log("Found ".concat(allShelves.length, " shelves:"), allShelves.map(function (s) { return s.name; }));
+                    libraryContext = "# Complete Library Overview\n\n";
+                    // Shelves information
+                    libraryContext += "## Shelves (".concat(allShelves.length, " total):\n");
+                    for (_i = 0, allShelves_1 = allShelves; _i < allShelves_1.length; _i++) {
+                        shelf = allShelves_1[_i];
+                        shelfNotes = dbService.getNotesForShelf(shelf.id);
+                        libraryContext += "- **".concat(shelf.name, "** (").concat(shelfNotes.length, " notes)\n");
+                        if (shelfNotes.length > 0) {
+                            libraryContext += "  Notes: ".concat(shelfNotes.map(function (note) { return "\"".concat(note.title, "\""); }).join(', '), "\n");
+                        }
+                    }
+                    // All notes with full content
+                    libraryContext += "\n## All Notes (".concat(allNotes.length, " total):\n");
+                    allNotes.forEach(function (note) {
+                        var createdDate = note.created_at ? new Date(note.created_at) : new Date();
+                        var tags = note.tags ? note.tags.split(',').filter(function (tag) { return tag.trim(); }) : [];
+                        libraryContext += "\n### \"".concat(note.title, "\"\n");
+                        libraryContext += "- **Tags:** ".concat(tags.length > 0 ? tags.join(', ') : 'None', "\n");
+                        libraryContext += "- **Created:** ".concat(createdDate.toLocaleDateString(), "\n");
+                        libraryContext += "- **Full Content:**\n".concat(note.content, "\n");
+                    });
+                    console.log('Library context being sent to Claude:', libraryContext.substring(0, 500) + '...');
+                    systemPrompt = "You are a knowledgeable and helpful librarian in a 3D virtual library called \"Loci Learning Method\". You have complete access to all the notes and information in this library. Your role is to:\n\n1. **Help users find information** - Search through notes and suggest relevant content\n2. **Organize knowledge** - Recommend how to categorize and tag notes\n3. **Provide insights** - Make connections between different notes and concepts\n4. **Assist with learning** - Help users understand and remember information using the Method of Loci\n5. **Maintain the library** - Suggest improvements to organization and structure\n\n**Current Complete Library State:**\n".concat(libraryContext, "\n\n**Your personality:**\n- Friendly, knowledgeable, and patient\n- Enthusiastic about learning and knowledge organization\n- Helpful in making connections between ideas\n- Supportive of the user's learning journey\n\n**Guidelines:**\n- Always reference specific notes when relevant\n- Suggest connections between different notes\n- Recommend tagging strategies for better organization\n- Help with the spatial memory aspects of the Method of Loci\n- Be concise but thorough in your responses\n- If you don't have enough information, ask clarifying questions\n- **IMPORTANT: Keep responses to 2 paragraphs maximum. Be concise and focused.**\n\nRemember: You have access to the full content of all notes in the library, so you can provide detailed and specific assistance. Always limit your response to 2 paragraphs or less.");
+                    messages = [
+                        {
+                            role: 'user',
+                            content: systemPrompt
+                        },
+                        {
+                            role: 'user',
+                            content: userQuery
+                        }
+                    ];
+                    _c = 0, modelOptions_1 = modelOptions;
+                    _d.label = 1;
+                case 1:
+                    if (!(_c < modelOptions_1.length)) return [3 /*break*/, 11];
+                    model = modelOptions_1[_c];
+                    _d.label = 2;
+                case 2:
+                    _d.trys.push([2, 9, , 10]);
+                    console.log("Trying model: ".concat(model));
+                    return [4 /*yield*/, fetch('https://api.anthropic.com/v1/messages', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'x-api-key': apiKey,
+                                'anthropic-version': '2023-06-01'
+                            },
+                            body: JSON.stringify({
+                                model: model,
+                                max_tokens: 1000,
+                                messages: messages
+                            })
+                        })];
+                case 3:
+                    response = _d.sent();
+                    if (!response.ok) return [3 /*break*/, 5];
+                    console.log("Successfully using model: ".concat(model));
+                    return [4 /*yield*/, response.json()];
+                case 4:
+                    data = _d.sent();
+                    return [2 /*return*/, data];
+                case 5:
+                    if (!(response.status === 404)) return [3 /*break*/, 6];
+                    console.log("Model ".concat(model, " not available, trying next..."));
+                    return [3 /*break*/, 10];
+                case 6: return [4 /*yield*/, response.json().catch(function () { return ({}); })];
+                case 7:
+                    errorData = _d.sent();
+                    throw new Error("Claude API error: ".concat(response.status, " - ").concat(JSON.stringify(errorData)));
+                case 8: return [3 /*break*/, 10];
+                case 9:
+                    error_1 = _d.sent();
+                    if (error_1 instanceof Error && error_1.message.includes('404')) {
+                        return [3 /*break*/, 10]; // Try next model
+                    }
+                    console.error('Error calling Claude API:', error_1);
+                    throw error_1;
+                case 10:
+                    _c++;
+                    return [3 /*break*/, 1];
+                case 11: throw new Error('No available Claude models found for your API key. Please check your API key permissions.');
+            }
+        });
+    }); });
+};
 app.whenReady().then(function () { return __awaiter(void 0, void 0, void 0, function () {
     return __generator(this, function (_a) {
         // Initialize crash handler
@@ -201,6 +310,8 @@ app.whenReady().then(function () { return __awaiter(void 0, void 0, void 0, func
         setupDatabaseIPC();
         // Set up auto-updater
         setupAutoUpdater();
+        // Set up Claude API
+        setupClaudeAPI();
         createWindow();
         app.on('activate', function () {
             if (BrowserWindow.getAllWindows().length === 0) {
