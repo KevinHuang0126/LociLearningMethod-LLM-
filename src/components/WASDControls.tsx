@@ -11,6 +11,7 @@ interface WASDControlsProps {
   playerHeight?: number;
   gravity?: number;
   jumpForce?: number;
+  boundarySize?: number;
 }
 
 export default function WASDControls({ 
@@ -20,10 +21,11 @@ export default function WASDControls({
   floorHeight = 0,
   playerHeight = 1.8,
   gravity = 12,
-  jumpForce = 5
+  jumpForce = 5,
+  boundarySize = 50
 }: WASDControlsProps) {
   const { camera, gl } = useThree();
-  const { cameraPosition, updateCameraPosition } = useAppStore();
+  const { cameraPosition, cameraRotation, updateCameraPosition, updateCameraRotation } = useAppStore();
   const keysPressed = useRef<{ [key: string]: boolean }>({});
   const mouseMovement = useRef({ x: 0, y: 0 });
   const isPointerLocked = useRef(false);
@@ -33,12 +35,16 @@ export default function WASDControls({
   const euler = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
   const velocity = useRef(new THREE.Vector3());
   
-  // Initialize camera position from store
+  // Initialize camera position and rotation from store
   useEffect(() => {
     if (cameraPosition && camera) {
       camera.position.set(cameraPosition.x, cameraPosition.y, cameraPosition.z);
     }
-  }, [cameraPosition, camera]);
+    if (cameraRotation && camera) {
+      euler.current.set(cameraRotation.x, cameraRotation.y, cameraRotation.z, 'YXZ');
+      camera.quaternion.setFromEuler(euler.current);
+    }
+  }, [cameraPosition, cameraRotation, camera]);
   
   // Gravity and jumping state
   const verticalVelocity = useRef(0);
@@ -170,9 +176,18 @@ export default function WASDControls({
       isGrounded.current = true;
     }
 
+    // Apply boundary constraints (invisible walls)
+    const halfBoundary = boundarySize / 2;
+    newPosition.x = Math.max(-halfBoundary, Math.min(halfBoundary, newPosition.x));
+    newPosition.z = Math.max(-halfBoundary, Math.min(halfBoundary, newPosition.z));
+    
+    // Optional: Add a height ceiling
+    const maxHeight = 20; // Maximum height player can reach
+    newPosition.y = Math.min(maxHeight, newPosition.y);
+
     camera.position.copy(newPosition);
     
-    // Periodically save camera position to store (throttled to avoid excessive updates)
+    // Periodically save camera position and rotation to store (throttled to avoid excessive updates)
     const now = Date.now();
     if (now - lastSaveTime.current > 500) { // Save every 500ms
       updateCameraPosition({
@@ -180,6 +195,15 @@ export default function WASDControls({
         y: newPosition.y,
         z: newPosition.z
       });
+      
+      // Save camera rotation (euler angles)
+      euler.current.setFromQuaternion(camera.quaternion);
+      updateCameraRotation({
+        x: euler.current.x,
+        y: euler.current.y,
+        z: euler.current.z
+      });
+      
       lastSaveTime.current = now;
     }
   });

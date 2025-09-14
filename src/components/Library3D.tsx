@@ -185,7 +185,7 @@ function FloatingNote({ note, registerObject }: { note: any; registerObject?: (o
 }
 
 // Wooden Floor Component
-function WoodenFloor() {
+function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
   const woodTexture = useMemo(() => createWoodTexture(), []);
   const normalMap = useMemo(() => createWoodNormalMap(), []);
 
@@ -214,6 +214,103 @@ function WoodenFloor() {
           </Box>
         </group>
       ))}
+      
+      {/* Library walls */}
+      <group>
+        {/* North wall */}
+        <Box args={[boundarySize, 8, 1]} position={[0, 4, boundarySize / 2]}>
+          <meshStandardMaterial 
+            color="#8B7355" 
+            roughness={0.8} 
+            metalness={0.1}
+          />
+        </Box>
+        {/* South wall */}
+        <Box args={[boundarySize, 8, 1]} position={[0, 4, -boundarySize / 2]}>
+          <meshStandardMaterial 
+            color="#8B7355" 
+            roughness={0.8} 
+            metalness={0.1}
+          />
+        </Box>
+        {/* East wall */}
+        <Box args={[1, 8, boundarySize]} position={[boundarySize / 2, 4, 0]}>
+          <meshStandardMaterial 
+            color="#8B7355" 
+            roughness={0.8} 
+            metalness={0.1}
+          />
+        </Box>
+        {/* West wall */}
+        <Box args={[1, 8, boundarySize]} position={[-boundarySize / 2, 4, 0]}>
+          <meshStandardMaterial 
+            color="#8B7355" 
+            roughness={0.8} 
+            metalness={0.1}
+          />
+        </Box>
+        
+        {/* Wall decorative elements - wooden panels */}
+        {/* North wall panels */}
+        {Array.from({ length: 5 }, (_, i) => (
+          <Box 
+            key={`north-panel-${i}`}
+            args={[8, 6, 0.2]} 
+            position={[(i - 2) * 10, 3, (boundarySize / 2) - 0.4]}
+          >
+            <meshStandardMaterial 
+              color="#A0845C" 
+              roughness={0.7} 
+              metalness={0.05}
+            />
+          </Box>
+        ))}
+        
+        {/* South wall panels */}
+        {Array.from({ length: 5 }, (_, i) => (
+          <Box 
+            key={`south-panel-${i}`}
+            args={[8, 6, 0.2]} 
+            position={[(i - 2) * 10, 3, (-boundarySize / 2) + 0.4]}
+          >
+            <meshStandardMaterial 
+              color="#A0845C" 
+              roughness={0.7} 
+              metalness={0.05}
+            />
+          </Box>
+        ))}
+        
+        {/* East wall panels */}
+        {Array.from({ length: 5 }, (_, i) => (
+          <Box 
+            key={`east-panel-${i}`}
+            args={[0.2, 6, 8]} 
+            position={[(boundarySize / 2) - 0.4, 3, (i - 2) * 10]}
+          >
+            <meshStandardMaterial 
+              color="#A0845C" 
+              roughness={0.7} 
+              metalness={0.05}
+            />
+          </Box>
+        ))}
+        
+        {/* West wall panels */}
+        {Array.from({ length: 5 }, (_, i) => (
+          <Box 
+            key={`west-panel-${i}`}
+            args={[0.2, 6, 8]} 
+            position={[(-boundarySize / 2) + 0.4, 3, (i - 2) * 10]}
+          >
+            <meshStandardMaterial 
+              color="#A0845C" 
+              roughness={0.7} 
+              metalness={0.05}
+            />
+          </Box>
+        ))}
+      </group>
     </group>
   );
 }
@@ -295,7 +392,7 @@ function Scene() {
       <directionalLight position={[5, 10, 5]} intensity={0.8} />
 
       {/* Wooden Floor */}
-      <WoodenFloor />
+      <WoodenFloor boundarySize={50} />
 
       {/* Shelves */}
       {shelves.map(shelf => (
@@ -324,6 +421,7 @@ function Scene() {
         playerHeight={1.8}
         gravity={12}
         jumpForce={5}
+        boundarySize={50}
       />
     </>
   );

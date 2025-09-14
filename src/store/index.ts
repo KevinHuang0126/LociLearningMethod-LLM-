@@ -81,7 +81,7 @@ export const useAppStore = create<AppState>()(
         notes: [],
         cameraPosition: { x: 0, y: 5, z: 10 },
         cameraRotation: { x: 0, y: 0, z: 0 },
-        editorContent: ''
+        editorContent: '',
         isEditorOpen: false,
 
         // UI Actions
