@@ -30,6 +30,7 @@ export interface AppState {
   shelves: Shelf[];
   notes: Note[];
   cameraPosition: { x: number; y: number; z: number };
+  cameraRotation: { x: number; y: number; z: number };
   
   // Editor State
   editorContent: string;
@@ -57,6 +58,7 @@ export interface AppState {
   
   // Camera Actions
   updateCameraPosition: (position: { x: number; y: number; z: number }) => void;
+  updateCameraRotation: (rotation: { x: number; y: number; z: number }) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -78,7 +80,8 @@ export const useAppStore = create<AppState>()(
         ],
         notes: [],
         cameraPosition: { x: 0, y: 5, z: 10 },
-        editorContent: '',
+        cameraRotation: { x: 0, y: 0, z: 0 },
+        editorContent: ''
         isEditorOpen: false,
 
         // UI Actions
@@ -179,6 +182,10 @@ export const useAppStore = create<AppState>()(
         updateCameraPosition: (position) => {
           set({ cameraPosition: position });
         },
+        
+        updateCameraRotation: (rotation) => {
+          set({ cameraRotation: rotation });
+        },
       }),
       {
         name: 'loci-app-storage',
@@ -186,6 +193,7 @@ export const useAppStore = create<AppState>()(
           shelves: state.shelves,
           notes: state.notes,
           cameraPosition: state.cameraPosition,
+          cameraRotation: state.cameraRotation,
         }),
       }
     ),

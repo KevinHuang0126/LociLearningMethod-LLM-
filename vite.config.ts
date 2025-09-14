@@ -2,8 +2,6 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import electron from 'vite-plugin-electron'
 import renderer from 'vite-plugin-electron-renderer'
-import tailwindcss from '@tailwindcss/postcss'
-import autoprefixer from 'autoprefixer'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,6 +12,19 @@ export default defineConfig({
         entry: 'electron/main.ts',
         onstart(options) {
           options.startup()
+        },
+        vite: {
+          build: {
+            sourcemap: 'inline',
+            outDir: 'dist-electron',
+            rollupOptions: {
+              external: ['better-sqlite3'],
+              output: {
+                format: 'cjs',
+                entryFileNames: '[name].cjs',
+              },
+            },
+          },
         },
       },
       {
@@ -33,11 +44,6 @@ export default defineConfig({
   },
   base: './',
   css: {
-    postcss: {
-      plugins: [
-        tailwindcss,
-        autoprefixer,
-      ],
-    },
+    postcss: './postcss.config.js',
   },
 })

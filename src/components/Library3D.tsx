@@ -1,11 +1,13 @@
-import React, { Suspense, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Text, Box, Plane } from '@react-three/drei';
+import React, { Suspense, useRef, useMemo, useCallback } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Text, Box, Plane } from '@react-three/drei';
 import { useAppStore, useShelves, useNotes } from '../store';
+import WASDControls from './WASDControls';
+import { createWoodTexture, createWoodNormalMap } from '../utils/textureGenerator';
 import * as THREE from 'three';
 
 // 3D Shelf Component
-function Shelf({ shelf, notes }: { shelf: any; notes: any[] }) {
+function Shelf({ shelf, notes, registerObject }: { shelf: any; notes: any[]; registerObject?: (obj: THREE.Object3D) => void }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const { selectNote, openEditor } = useAppStore();
 
@@ -20,6 +22,14 @@ function Shelf({ shelf, notes }: { shelf: any; notes: any[] }) {
     selectNote(noteId);
     openEditor(noteId);
   };
+
+  // Register shelf for raycasting
+  React.useEffect(() => {
+    if (meshRef.current && registerObject) {
+      meshRef.current.userData = { shelfId: shelf.id };
+      registerObject(meshRef.current);
+    }
+  }, [shelf.id, registerObject]);
 
   return (
     <group position={[shelf.position.x, shelf.position.y, shelf.position.z]}>
@@ -62,6 +72,7 @@ function Shelf({ shelf, notes }: { shelf: any; notes: any[] }) {
             -0.2 + (Math.floor(index / 4) * 0.1)
           ]}
           onClick={() => handleNoteClick(note.id)}
+          registerObject={registerObject}
         />
       ))}
     </group>
@@ -69,10 +80,11 @@ function Shelf({ shelf, notes }: { shelf: any; notes: any[] }) {
 }
 
 // 3D Note Book Component
-function NoteBook({ note, position, onClick }: { 
+function NoteBook({ note, position, onClick, registerObject }: { 
   note: any; 
   position: [number, number, number]; 
   onClick: () => void;
+  registerObject?: (obj: THREE.Object3D) => void;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const [hovered, setHovered] = React.useState(false);
@@ -84,6 +96,14 @@ function NoteBook({ note, position, onClick }: {
       meshRef.current.scale.lerp(new THREE.Vector3(scale, scale, scale), 0.1);
     }
   });
+
+  // Register object for raycasting and set userData
+  React.useEffect(() => {
+    if (meshRef.current && registerObject) {
+      meshRef.current.userData = { noteId: note.id };
+      registerObject(meshRef.current);
+    }
+  }, [note.id, registerObject]);
 
   const bookColor = note.tags?.includes('important') ? '#FF6B6B' : 
                    note.tags?.includes('work') ? '#4ECDC4' : 
@@ -116,7 +136,7 @@ function NoteBook({ note, position, onClick }: {
 }
 
 // Floating Note Component (for notes not on shelves)
-function FloatingNote({ note }: { note: any }) {
+function FloatingNote({ note, registerObject }: { note: any; registerObject?: (obj: THREE.Object3D) => void }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const { selectNote, openEditor } = useAppStore();
 
@@ -132,6 +152,14 @@ function FloatingNote({ note }: { note: any }) {
     selectNote(note.id);
     openEditor(note.id);
   };
+
+  // Register object for raycasting and set userData
+  React.useEffect(() => {
+    if (meshRef.current && registerObject) {
+      meshRef.current.userData = { noteId: note.id };
+      registerObject(meshRef.current);
+    }
+  }, [note.id, registerObject]);
 
   return (
     <Box
@@ -156,10 +184,86 @@ function FloatingNote({ note }: { note: any }) {
   );
 }
 
+// Wooden Floor Component
+function WoodenFloor() {
+  const woodTexture = useMemo(() => createWoodTexture(), []);
+  const normalMap = useMemo(() => createWoodNormalMap(), []);
+
+  return (
+    <group>
+      {/* Main Wooden Floor */}
+      <Plane args={[100, 100]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+        <meshStandardMaterial 
+          map={woodTexture}
+          normalMap={normalMap}
+          roughness={0.8}
+          metalness={0.1}
+        />
+      </Plane>
+      
+      {/* Subtle grid lines for navigation reference */}
+      {Array.from({ length: 11 }, (_, i) => (
+        <group key={`grid-${i}`}>
+          {/* Horizontal lines */}
+          <Box args={[100, 0.02, 0.05]} position={[0, 0.005, (i - 5) * 10]}>
+            <meshStandardMaterial color="#654321" transparent opacity={0.2} />
+          </Box>
+          {/* Vertical lines */}
+          <Box args={[0.05, 0.02, 100]} position={[(i - 5) * 10, 0.005, 0]}>
+            <meshStandardMaterial color="#654321" transparent opacity={0.2} />
+          </Box>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 // Main 3D Scene Component
 function Scene() {
+  const { camera, gl } = useThree();
   const shelves = useShelves();
   const notes = useNotes();
+  const { selectNote, openEditor } = useAppStore();
+
+  // Raycasting for crosshair selection
+  const raycaster = useRef(new THREE.Raycaster());
+  const intersectableObjects = useRef<THREE.Object3D[]>([]);
+
+  const handleCrosshairClick = useCallback(() => {
+    // Cast ray from center of screen (crosshair position)
+    raycaster.current.setFromCamera(new THREE.Vector2(0, 0), camera);
+    
+    const intersects = raycaster.current.intersectObjects(intersectableObjects.current, true);
+    
+    if (intersects.length > 0) {
+      const intersected = intersects[0].object;
+      
+      // Find the note or shelf data from the intersected object
+      const noteId = intersected.userData?.noteId;
+      const shelfId = intersected.userData?.shelfId;
+      
+      if (noteId) {
+        selectNote(noteId);
+        openEditor(noteId);
+      } else if (shelfId) {
+        // Handle shelf selection if needed
+        console.log('Selected shelf:', shelfId);
+      }
+    }
+  }, [camera, selectNote, openEditor]);
+
+  // Add click listener for crosshair selection
+  React.useEffect(() => {
+    const handleClick = () => {
+      // Only handle clicks when pointer is locked (in first-person mode)
+      if (document.pointerLockElement === gl.domElement) {
+        handleCrosshairClick();
+      }
+    };
+
+    gl.domElement.addEventListener('click', handleClick);
+    return () => gl.domElement.removeEventListener('click', handleClick);
+  }, [gl.domElement, handleCrosshairClick]);
 
   // Group notes by shelf
   const notesByShelf = React.useMemo(() => {
@@ -184,14 +288,14 @@ function Scene() {
   return (
     <>
       {/* Lighting */}
-      <ambientLight intensity={0.4} />
-      <pointLight position={[10, 10, 10]} intensity={1} />
-      <pointLight position={[-10, -10, -10]} intensity={0.5} />
+      <ambientLight intensity={0.8} />
+      <pointLight position={[10, 10, 10]} intensity={1.5} />
+      <pointLight position={[-10, 10, -10]} intensity={1.2} />
+      <pointLight position={[0, 15, 0]} intensity={1} />
+      <directionalLight position={[5, 10, 5]} intensity={0.8} />
 
-      {/* Environment */}
-      <Plane args={[50, 50]} rotation={[-Math.PI / 2, 0, 0]} position={[0, -2, 0]}>
-        <meshStandardMaterial color="#2C3E50" />
-      </Plane>
+      {/* Wooden Floor */}
+      <WoodenFloor />
 
       {/* Shelves */}
       {shelves.map(shelf => (
@@ -199,21 +303,27 @@ function Scene() {
           key={shelf.id}
           shelf={shelf}
           notes={notesByShelf[shelf.id] || []}
+          registerObject={(obj) => intersectableObjects.current.push(obj)}
         />
       ))}
 
       {/* Floating Notes */}
       {floatingNotes.map(note => (
-        <FloatingNote key={note.id} note={note} />
+        <FloatingNote 
+          key={note.id} 
+          note={note} 
+          registerObject={(obj) => intersectableObjects.current.push(obj)}
+        />
       ))}
 
       {/* Camera Controls */}
-      <OrbitControls
-        enablePan={true}
-        enableZoom={true}
-        enableRotate={true}
-        minDistance={5}
-        maxDistance={50}
+      <WASDControls 
+        moveSpeed={3} 
+        lookSpeed={0.002} 
+        floorHeight={0}
+        playerHeight={1.8}
+        gravity={12}
+        jumpForce={5}
       />
     </>
   );
@@ -256,8 +366,8 @@ export default function Library3D() {
     <div className="h-screen w-full relative">
       {/* 3D Canvas */}
       <Canvas
-        camera={{ position: [0, 5, 10], fov: 60 }}
-        className="bg-gradient-to-b from-blue-900 to-purple-900"
+        camera={{ position: [0, 3, 8], fov: 60 }}
+        className="bg-gradient-to-b from-gray-800 to-gray-900"
       >
         <Suspense fallback={null}>
           <Scene />
@@ -280,12 +390,27 @@ export default function Library3D() {
         </button>
       </div>
 
+      {/* Crosshair Pointer */}
+      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none">
+        <div className="relative">
+          {/* Horizontal line */}
+          <div className="absolute w-6 h-0.5 bg-white opacity-80 -translate-x-1/2 -translate-y-1/4 shadow-lg"></div>
+          {/* Vertical line */}
+          <div className="absolute w-0.5 h-6 bg-white opacity-80 -translate-x-1/4 -translate-y-1/2 shadow-lg"></div>
+          {/* Center dot */}
+          <div className="absolute w-1 h-1 bg-white opacity-90 rounded-full -translate-x-1/2 -translate-y-1/2 shadow-lg"></div>
+        </div>
+      </div>
+
       {/* Info Panel */}
       <div className="absolute bottom-4 right-4 bg-black bg-opacity-50 text-white p-4 rounded-md">
         <p className="text-sm">Notes: {notes.length}</p>
         <p className="text-sm">Shelves: {shelves.length}</p>
         <p className="text-xs mt-2 opacity-75">
-          Click notes to edit • Drag to rotate • Scroll to zoom
+          Click to lock cursor • WASD to move • Mouse to look around
+        </p>
+        <p className="text-xs opacity-75">
+          Space/Shift for up/down • Crosshair to aim • Click notes to edit
         </p>
       </div>
     </div>

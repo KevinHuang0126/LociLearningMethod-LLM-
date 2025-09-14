@@ -146,7 +146,7 @@ export class CrashHandler {
         cancelId: 0,
       });
 
-      switch (result) {
+      switch (result.response) {
         case 1: // Show Crash Logs
           this.openCrashLogsFolder();
           break;
