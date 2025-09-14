@@ -127,17 +127,30 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
   const { selectNote, openEditor } = useAppStore();
   
   // Create wood textures for shelves
-  const shelfTexture = useMemo(() => createWoodFloorTexture(), []);
+  const shelfTexture = useMemo(() => {
+    const texture = createWoodFloorTexture();
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 1); // Repeat texture for better wood grain visibility
+    return texture;
+  }, []);
   const wallTexture = useMemo(() => createWoodWallTexture(), []);
-  const normalMap = useMemo(() => createWoodNormalMap(), []);
-  const roughnessMap = useMemo(() => createWoodRoughnessMap(), []);
+  const normalMap = useMemo(() => {
+    const texture = createWoodNormalMap();
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 1);
+    return texture;
+  }, []);
+  const roughnessMap = useMemo(() => {
+    const texture = createWoodRoughnessMap();
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 1);
+    return texture;
+  }, []);
 
-  useFrame((state) => {
-    if (meshRef.current) {
-      // Subtle floating animation
-      meshRef.current.position.y = shelf.position.y + Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
-    }
-  });
+  // Removed floating animation to prevent phasing through ground
 
   const handleNoteClick = (noteId: string) => {
     selectNote(noteId);
@@ -157,24 +170,56 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
       {/* Shelf Base - Rich wood with texture */}
       <Box
         ref={meshRef}
-        args={[4.2, 0.3, 1.2]}
-        position={[0, 0, 0]}
+        args={[4.1, 0.3, 1.1]}
+        position={[0, 0, 0.05]}
       >
         <meshStandardMaterial 
           map={shelfTexture}
           normalMap={normalMap}
           roughnessMap={roughnessMap}
-          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#8B7355"}
+          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#FFFFFF"}
           emissive={isSelected ? "#444400" : isReorganizeMode ? "#442200" : "#000000"}
-          roughness={0.8}
-          metalness={0.05}
+          roughness={0.6}
+          metalness={0.02}
         />
       </Box>
       
-      {/* Shelf Back Panel - Vertical wood grain */}
+      {/* Second Shelf Layer */}
       <Box
-        args={[4, 2.2, 0.2]}
-        position={[0, 1.1, -0.6]}
+        args={[4.1, 0.3, 1.1]}
+        position={[0, 1.5, 0.05]}
+      >
+        <meshStandardMaterial 
+          map={shelfTexture}
+          normalMap={normalMap}
+          roughnessMap={roughnessMap}
+          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#FFFFFF"}
+          emissive={isSelected ? "#444400" : isReorganizeMode ? "#442200" : "#000000"}
+          roughness={0.6}
+          metalness={0.02}
+        />
+      </Box>
+      
+      {/* Third Shelf Layer */}
+      <Box
+        args={[4.1, 0.3, 1.1]}
+        position={[0, 3.0, 0.05]}
+      >
+        <meshStandardMaterial 
+          map={shelfTexture}
+          normalMap={normalMap}
+          roughnessMap={roughnessMap}
+          color={isSelected ? "#FFD700" : isReorganizeMode ? "#FFA500" : "#FFFFFF"}
+          emissive={isSelected ? "#444400" : isReorganizeMode ? "#442200" : "#000000"}
+          roughness={0.6}
+          metalness={0.02}
+        />
+      </Box>
+      
+      {/* Shelf Back Panel - Taller to accommodate 3 layers */}
+      <Box
+        args={[4, 3.5, 0.2]}
+        position={[0, 1.75, -0.65]}
       >
         <meshStandardMaterial 
           map={wallTexture}
@@ -186,8 +231,8 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
         />
       </Box>
       
-      {/* Shelf Side Supports */}
-      <Box args={[0.2, 2.2, 1]} position={[-2, 1.1, 0]}>
+      {/* Shelf Side Supports - Taller for 3 layers, aligned with back wall */}
+      <Box args={[0.2, 3.5, 1.2]} position={[-2.05, 1.75, -0.05]}>
         <meshStandardMaterial 
           map={wallTexture}
           color="#6B5B3F"
@@ -195,7 +240,7 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
           metalness={0.02}
         />
       </Box>
-      <Box args={[0.2, 2.2, 1]} position={[2, 1.1, 0]}>
+      <Box args={[0.2, 3.5, 1.2]} position={[2.05, 1.75, -0.05]}>
         <meshStandardMaterial 
           map={wallTexture}
           color="#6B5B3F"
@@ -204,8 +249,8 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
         />
       </Box>
 
-      {/* Elegant Shelf Label Plaque */}
-      <Box args={[2, 0.4, 0.1]} position={[0, 2.4, -0.45]}>
+      {/* Elegant Shelf Label Plaque - Moved higher for 3-layer shelf */}
+      <Box args={[2, 0.4, 0.1]} position={[0, 3.8, -0.45]}>
         <meshStandardMaterial 
           color="#4A3C28"
           roughness={0.3}
@@ -213,7 +258,7 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
         />
       </Box>
       <Text
-        position={[0, 2.4, -0.4]}
+        position={[0, 3.8, -0.4]}
         fontSize={0.2}
         color="#D4AF37"
         anchorX="center"
@@ -222,27 +267,28 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
         {shelf.name}
       </Text>
 
-      {/* Notes on Shelf - Realistic stacking */}
+      {/* Notes on Shelves - Distributed across 3 layers */}
       {notes.map((note, index) => {
-        const notesPerRow = 5;
-        const row = Math.floor(index / notesPerRow);
-        const col = index % notesPerRow;
+        const booksPerShelf = 4;
+        const shelfLayer = Math.floor(index / booksPerShelf);
+        const positionOnShelf = index % booksPerShelf;
         
-        // Calculate position with proper spacing and stacking
-        const xSpacing = 0.7; // Space between notebooks
-        const startX = -(notesPerRow - 1) * xSpacing / 2; // Center the row
-        const x = startX + col * xSpacing;
-        const y = 0.25 + (row * 0.02); // Stack height with slight offset
-        const z = -0.3 + (row * 0.15); // Move back rows slightly back
+        // Calculate Y position based on shelf layer (0=bottom, 1=middle, 2=top)
+        const yPositions = [0.3, 1.8, 3.3]; // Heights for each shelf layer
+        const yPos = yPositions[shelfLayer % 3] || yPositions[0];
         
         // Add slight random rotation for natural look
-        const rotationY = (index * 0.1) % 0.2 - 0.1; // Small random rotation
+        const rotationY = (index * 0.1) % 0.2 - 0.1;
         
         return (
           <group key={note.id} rotation={[0, rotationY, 0]}>
             <Notebook
               note={note}
-              position={[x, y, z]}
+              position={[
+                -1.5 + positionOnShelf * 0.8,
+                yPos,
+                -0.2 + (Math.floor(positionOnShelf / 4) * 0.1)
+              ]}
               onClick={() => handleNoteClick(note.id)}
               registerObject={registerObject}
             />

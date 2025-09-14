@@ -181,6 +181,9 @@ export default function WASDControls({
     newPosition.x = Math.max(-halfBoundary, Math.min(halfBoundary, newPosition.x));
     newPosition.z = Math.max(-halfBoundary, Math.min(halfBoundary, newPosition.z));
     
+    // Collision detection for objects
+    const currentPos = camera.position;
+    
     // Librarian desk collision detection
     // Desk is at position [12, 0, 12] with rotation 135 degrees and size [4, 1.5, 2]
     const deskCenterX = 12;
@@ -195,9 +198,6 @@ export default function WASDControls({
         newPosition.z <= deskCenterZ + deskHalfDepth &&
         newPosition.y <= 3) { // Only check collision at desk height
       
-      // Prevent movement into desk by keeping previous position
-      const currentPos = camera.position;
-      
       // Check which axis to block
       if (Math.abs(newPosition.x - currentPos.x) > Math.abs(newPosition.z - currentPos.z)) {
         // Block X movement
@@ -205,6 +205,37 @@ export default function WASDControls({
       } else {
         // Block Z movement  
         newPosition.z = currentPos.z;
+      }
+    }
+    
+    // Shelf collision detection
+    // Check collision with all shelves (assuming they're positioned in a grid)
+    const shelves = [
+      // Add shelf positions here - for now using common positions
+      { x: 0, z: 0 }, { x: 8, z: 0 }, { x: -8, z: 0 },
+      { x: 0, z: 8 }, { x: 8, z: 8 }, { x: -8, z: 8 },
+      { x: 0, z: -8 }, { x: 8, z: -8 }, { x: -8, z: -8 }
+    ];
+    
+    for (const shelf of shelves) {
+      const shelfHalfWidth = 2.1; // Shelf width is 4.1, so half is 2.05, add small buffer
+      const shelfHalfDepth = 0.8; // Shelf depth is 1.1, so half is 0.55, add buffer for collision
+      
+      if (newPosition.x >= shelf.x - shelfHalfWidth && 
+          newPosition.x <= shelf.x + shelfHalfWidth &&
+          newPosition.z >= shelf.z - shelfHalfDepth && 
+          newPosition.z <= shelf.z + shelfHalfDepth &&
+          newPosition.y <= 4) { // Check collision up to shelf height
+        
+        // Check which axis to block
+        if (Math.abs(newPosition.x - currentPos.x) > Math.abs(newPosition.z - currentPos.z)) {
+          // Block X movement
+          newPosition.x = currentPos.x;
+        } else {
+          // Block Z movement  
+          newPosition.z = currentPos.z;
+        }
+        break; // Exit loop once collision is detected and handled
       }
     }
     
