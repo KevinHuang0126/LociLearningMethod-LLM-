@@ -240,3 +240,122 @@ export function createWoodRoughnessMap(): THREE.CanvasTexture {
   
   return texture;
 }
+
+// Create cozy wooden roof texture with exposed beams
+export function createWoodRoofTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d')!;
+
+  // Warm roof wood colors - slightly darker than walls for depth
+  const baseColor = '#7A6B4F'; // Dark warm brown
+  const beamColor = '#5D4E37'; // Dark olive brown for beams
+  const lightColor = '#8B7355'; // Medium brown highlights
+  const shadowColor = '#4A3C28'; // Deep shadow brown
+
+  // Fill base with warm wood tone
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Create exposed wooden beams running across the roof
+  const beamWidth = 80;
+  const beamSpacing = 128;
+  const numBeams = Math.floor(canvas.width / beamSpacing);
+
+  for (let beam = 0; beam < numBeams; beam++) {
+    const x = beam * beamSpacing;
+    
+    // Main beam body
+    ctx.fillStyle = beamColor;
+    ctx.fillRect(x, 0, beamWidth, canvas.height);
+    
+    // Add beam highlights and shadows for 3D effect
+    const gradient = ctx.createLinearGradient(x, 0, x + beamWidth, 0);
+    gradient.addColorStop(0, shadowColor);
+    gradient.addColorStop(0.2, beamColor);
+    gradient.addColorStop(0.8, lightColor);
+    gradient.addColorStop(1, shadowColor);
+    
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, 0, beamWidth, canvas.height);
+    
+    // Add wood grain texture to beams
+    for (let i = 0; i < 15; i++) {
+      const grainY = (i / 15) * canvas.height;
+      ctx.strokeStyle = shadowColor;
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = 1 + Math.random();
+      
+      ctx.beginPath();
+      ctx.moveTo(x, grainY);
+      for (let gx = x; gx < x + beamWidth; gx += 8) {
+        const noise = Math.sin(gx * 0.02) * 10 * Math.random();
+        ctx.lineTo(gx, grainY + noise);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Add planking between beams
+  for (let section = 0; section < numBeams - 1; section++) {
+    const startX = section * beamSpacing + beamWidth;
+    const endX = (section + 1) * beamSpacing;
+    const sectionWidth = endX - startX;
+    
+    // Create wood planks between beams
+    const plankHeight = 64;
+    const numPlanks = Math.floor(canvas.height / plankHeight);
+    
+    for (let plank = 0; plank < numPlanks; plank++) {
+      const y = plank * plankHeight;
+      
+      // Plank separation
+      ctx.fillStyle = shadowColor;
+      ctx.fillRect(startX, y, sectionWidth, 2);
+      
+      // Plank body with subtle variation
+      const plankGradient = ctx.createLinearGradient(startX, y, startX, y + plankHeight);
+      plankGradient.addColorStop(0, baseColor);
+      plankGradient.addColorStop(0.5, lightColor);
+      plankGradient.addColorStop(1, baseColor);
+      
+      ctx.fillStyle = plankGradient;
+      ctx.fillRect(startX, y + 2, sectionWidth, plankHeight - 4);
+      
+      // Add subtle wood grain
+      ctx.globalAlpha = 0.2;
+      for (let g = 0; g < 3; g++) {
+        const grainY = y + (g / 3) * plankHeight;
+        ctx.strokeStyle = Math.random() > 0.5 ? shadowColor : lightColor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(startX, grainY);
+        ctx.lineTo(startX + sectionWidth, grainY + Math.random() * 10 - 5);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Add some weathering and age marks
+  ctx.globalAlpha = 0.1;
+  for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? shadowColor : lightColor;
+    ctx.fillRect(
+      Math.random() * canvas.width, 
+      Math.random() * canvas.height, 
+      10 + Math.random() * 30, 
+      3 + Math.random() * 8
+    );
+  }
+  ctx.globalAlpha = 1;
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(6, 4); // Appropriate scaling for roof
+  
+  return texture;
+}

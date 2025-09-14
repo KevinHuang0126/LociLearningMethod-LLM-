@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Text, Box, Plane } from '@react-three/drei';
 import { useAppStore, useShelves, useNotes } from '../store';
 import WASDControls from './WASDControls';
-import { createWoodFloorTexture, createWoodWallTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
+import { createWoodFloorTexture, createWoodWallTexture, createWoodRoofTexture, createWoodNormalMap, createWoodRoughnessMap } from '../utils/textureGenerator';
 import * as THREE from 'three';
 
 // 3D Shelf Component
@@ -188,6 +188,7 @@ function FloatingNote({ note, registerObject }: { note: any; registerObject?: (o
 function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
   const floorTexture = useMemo(() => createWoodFloorTexture(), []);
   const wallTexture = useMemo(() => createWoodWallTexture(), []);
+  const roofTexture = useMemo(() => createWoodRoofTexture(), []);
   const normalMap = useMemo(() => createWoodNormalMap(), []);
   const roughnessMap = useMemo(() => createWoodRoughnessMap(), []);
 
@@ -260,6 +261,150 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
             metalness={0.05}
           />
         </Box>
+      </group>
+      
+      {/* Cozy Wooden Roof */}
+      <group>
+        {/* Main roof surface - at wall height */}
+        <Plane args={[boundarySize + 4, boundarySize + 4]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 8, 0]}>
+          <meshStandardMaterial 
+            map={roofTexture}
+            normalMap={normalMap}
+            roughnessMap={roughnessMap}
+            color="#7A6B4F"
+            roughness={0.8}
+            metalness={0.02}
+            side={THREE.DoubleSide}
+          />
+        </Plane>
+        
+        {/* Exposed wooden beams for authentic look */}
+        {Array.from({ length: 6 }, (_, i) => (
+          <Box 
+            key={`roof-beam-${i}`}
+            args={[boundarySize + 2, 0.4, 0.6]} 
+            position={[0, 7.8, (i - 2.5) * 8]}
+          >
+            <meshStandardMaterial 
+              color="#5D4E37"
+              roughness={0.9} 
+              metalness={0.02}
+            />
+          </Box>
+        ))}
+        
+        {/* Cross beams for structural detail */}
+        {Array.from({ length: 4 }, (_, i) => (
+          <Box 
+            key={`cross-beam-${i}`}
+            args={[0.4, 0.4, boundarySize]} 
+            position={[(i - 1.5) * 12, 7.9, 0]}
+          >
+            <meshStandardMaterial 
+              color="#6B4E3D"
+              roughness={0.85} 
+              metalness={0.02}
+            />
+          </Box>
+        ))}
+        
+        {/* Corner support posts */}
+        {[
+          [boundarySize/2 - 1, 4, boundarySize/2 - 1],
+          [-boundarySize/2 + 1, 4, boundarySize/2 - 1],
+          [boundarySize/2 - 1, 4, -boundarySize/2 + 1],
+          [-boundarySize/2 + 1, 4, -boundarySize/2 + 1]
+        ].map((position, i) => (
+          <Box 
+            key={`support-post-${i}`}
+            args={[0.6, 8, 0.6]} 
+            position={position as [number, number, number]}
+          >
+            <meshStandardMaterial 
+              color="#7A6B4F"
+              roughness={0.9} 
+              metalness={0.02}
+            />
+          </Box>
+        ))}
+        
+        {/* Mini Chandeliers */}
+        {Array.from({ length: 9 }, (_, i) => {
+          const row = Math.floor(i / 3);
+          const col = i % 3;
+          const x = (col - 1) * 15;
+          const z = (row - 1) * 15;
+          
+          return (
+            <group key={`chandelier-${i}`}>
+              {/* Chandelier chain */}
+              <Box args={[0.08, 1.2, 0.08]} position={[x, 7.4, z]}>
+                <meshStandardMaterial color="#B8860B" metalness={0.8} roughness={0.2} />
+              </Box>
+              
+              {/* Central ornate body */}
+              <mesh position={[x, 6.5, z]}>
+                <cylinderGeometry args={[0.3, 0.4, 0.8, 8]} />
+                <meshStandardMaterial 
+                  color="#DAA520" 
+                  metalness={0.9}
+                  roughness={0.1}
+                />
+              </mesh>
+              
+              {/* Chandelier arms */}
+              {Array.from({ length: 6 }, (_, armIndex) => {
+                const angle = (armIndex / 6) * Math.PI * 2;
+                const armX = x + Math.cos(angle) * 0.8;
+                const armZ = z + Math.sin(angle) * 0.8;
+                
+                return (
+                  <group key={`arm-${armIndex}`}>
+                    {/* Arm */}
+                    <Box 
+                      args={[0.05, 0.05, 0.8]} 
+                      position={[x + Math.cos(angle) * 0.4, 6.5, z + Math.sin(angle) * 0.4]}
+                      rotation={[0, angle, 0]}
+                    >
+                      <meshStandardMaterial color="#B8860B" metalness={0.8} roughness={0.2} />
+                    </Box>
+                    
+                    {/* Candle/bulb */}
+                    <mesh position={[armX, 6.3, armZ]}>
+                      <cylinderGeometry args={[0.08, 0.08, 0.3]} />
+                      <meshStandardMaterial 
+                        color="#FFF8DC" 
+                        emissive="#FFE4B5"
+                        emissiveIntensity={0.4}
+                      />
+                    </mesh>
+                    
+                    
+                    {/* Point light from each candle */}
+                    <pointLight 
+                      position={[armX, 6.3, armZ]} 
+                      intensity={0.3} 
+                      color="#FFE4B5"
+                      distance={8}
+                      decay={2}
+                    />
+                  </group>
+                );
+              })}
+              
+              
+              {/* Main central light */}
+              <pointLight 
+                position={[x, 6.5, z]} 
+                intensity={0.6} 
+                color="#FFE4B5"
+                distance={10}
+                decay={2}
+                castShadow
+              />
+            </group>
+          );
+        })}
       </group>
     </group>
   );
