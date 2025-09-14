@@ -281,7 +281,7 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
           // Calculate X position to span entire shelf width (4.1 units wide)
           const shelfWidth = 4.1;
           const bookSpacing = shelfWidth / maxBooksPerShelf;
-          const xPos = -shelfWidth/2 + (positionOnShelf + 0.5) * bookSpacing;
+          const xPos = -shelfWidth/2 + 0.3 + (positionOnShelf + 0.5) * bookSpacing; // Shifted right by 0.3 units
           
           // Add slight random rotation for natural look
           const rotationY = (index * 0.1) % 0.2 - 0.1;
@@ -293,7 +293,7 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
                 position={[
                   xPos,
                   yPos,
-                  -0.2 + (shelfLayer * 0.05) // Slight Z offset per layer to prevent overlap
+                  0.3 + (shelfLayer * 0.05) // Position books in front of shelf back wall
                 ]}
                 registerObject={registerObject}
               />
@@ -416,7 +416,7 @@ function Notebook({ note, position, registerObject }: {
   // Notebook dimensions - library style (spine facing forward)
   const thickness = 0.12 + stableRandom1 * 0.08; // Book thickness (depth)
   const width = 0.8 + stableRandom2 * 0.2; // Book width (spine to spine)
-  const height = 1.4; // Full shelf height (from shelf to next shelf)
+  const height = 1.0; // Further reduced height to prevent clipping
 
   return (
     <group
@@ -976,7 +976,7 @@ function Scene() {
   }, [shelves, notes]);
 
   // Get floating notes (not assigned to any shelf) - FORCE empty for now
-  const floatingNotes = React.useMemo(() => {
+  const floatingNotes: any[] = React.useMemo(() => {
     // Force no floating notes since we're assigning all to default shelf
     console.log('FORCED: No floating notes');
     return [];
