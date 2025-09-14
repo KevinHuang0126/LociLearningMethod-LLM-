@@ -328,12 +328,12 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
           </Box>
         ))}
         
-        {/* Mini Chandeliers */}
-        {Array.from({ length: 9 }, (_, i) => {
-          const row = Math.floor(i / 3);
-          const col = i % 3;
-          const x = (col - 1) * 15;
-          const z = (row - 1) * 15;
+        {/* Corner Chandeliers */}
+        {Array.from({ length: 4 }, (_, i) => {
+          const row = Math.floor(i / 2);
+          const col = i % 2;
+          const x = (col - 0.5) * 20;
+          const z = (row - 0.5) * 20;
           
           return (
             <group key={`chandelier-${i}`}>
@@ -352,24 +352,15 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
                 />
               </mesh>
               
-              {/* Chandelier arms */}
-              {Array.from({ length: 6 }, (_, armIndex) => {
-                const angle = (armIndex / 6) * Math.PI * 2;
+              {/* Simplified chandelier arms - only 4 arms */}
+              {Array.from({ length: 4 }, (_, armIndex) => {
+                const angle = (armIndex / 4) * Math.PI * 2;
                 const armX = x + Math.cos(angle) * 0.8;
                 const armZ = z + Math.sin(angle) * 0.8;
                 
                 return (
                   <group key={`arm-${armIndex}`}>
-                    {/* Arm */}
-                    <Box 
-                      args={[0.05, 0.05, 0.8]} 
-                      position={[x + Math.cos(angle) * 0.4, 6.5, z + Math.sin(angle) * 0.4]}
-                      rotation={[0, angle, 0]}
-                    >
-                      <meshStandardMaterial color="#B8860B" metalness={0.8} roughness={0.2} />
-                    </Box>
-                    
-                    {/* Candle/bulb */}
+                    {/* Candle/bulb only - no individual arms for performance */}
                     <mesh position={[armX, 6.3, armZ]}>
                       <cylinderGeometry args={[0.08, 0.08, 0.3]} />
                       <meshStandardMaterial 
@@ -378,33 +369,72 @@ function WoodenFloor({ boundarySize = 50 }: { boundarySize?: number }) {
                         emissiveIntensity={0.4}
                       />
                     </mesh>
-                    
-                    
-                    {/* Point light from each candle */}
-                    <pointLight 
-                      position={[armX, 6.3, armZ]} 
-                      intensity={0.3} 
-                      color="#FFE4B5"
-                      distance={8}
-                      decay={2}
-                    />
                   </group>
                 );
               })}
               
               
-              {/* Main central light */}
+              {/* Enhanced chandelier light to illuminate the entire room */}
               <pointLight 
                 position={[x, 6.5, z]} 
-                intensity={0.6} 
+                intensity={6.0} 
                 color="#FFE4B5"
-                distance={10}
-                decay={2}
+                distance={30}
+                decay={1.2}
                 castShadow
               />
             </group>
           );
         })}
+        
+        {/* Central Chandelier - Larger and more ornate */}
+        <group key="central-chandelier">
+          {/* Chandelier chain */}
+          <Box args={[0.12, 1.5, 0.12]} position={[0, 7.25, 0]}>
+            <meshStandardMaterial color="#B8860B" metalness={0.8} roughness={0.2} />
+          </Box>
+          
+          {/* Central ornate body - larger */}
+          <mesh position={[0, 6.5, 0]}>
+            <cylinderGeometry args={[0.4, 0.5, 1.0, 8]} />
+            <meshStandardMaterial 
+              color="#DAA520" 
+              metalness={0.9}
+              roughness={0.1}
+            />
+          </mesh>
+          
+          {/* More arms for the central chandelier - 6 arms */}
+          {Array.from({ length: 6 }, (_, armIndex) => {
+            const angle = (armIndex / 6) * Math.PI * 2;
+            const armX = Math.cos(angle) * 1.0;
+            const armZ = Math.sin(angle) * 1.0;
+            
+            return (
+              <group key={`center-arm-${armIndex}`}>
+                {/* Candle/bulb */}
+                <mesh position={[armX, 6.2, armZ]}>
+                  <cylinderGeometry args={[0.1, 0.1, 0.4]} />
+                  <meshStandardMaterial 
+                    color="#FFF8DC" 
+                    emissive="#FFE4B5"
+                    emissiveIntensity={0.5}
+                  />
+                </mesh>
+              </group>
+            );
+          })}
+          
+          {/* Central chandelier light - brightest */}
+          <pointLight 
+            position={[0, 6.5, 0]} 
+            intensity={8.0} 
+            color="#FFE4B5"
+            distance={40}
+            decay={1.0}
+            castShadow
+          />
+        </group>
       </group>
     </group>
   );
@@ -498,32 +528,10 @@ function Scene() {
 
   return (
     <>
-      {/* Warm, cozy lighting setup */}
-      <ambientLight intensity={0.4} color="#FFF8DC" /> {/* Warm ambient light */}
-      
-      {/* Main warm overhead lights */}
-      <pointLight position={[0, 12, 0]} intensity={1.2} color="#FFE4B5" castShadow />
-      <pointLight position={[15, 8, 15]} intensity={0.8} color="#FFEAA7" />
-      <pointLight position={[-15, 8, -15]} intensity={0.8} color="#FFEAA7" />
-      
-      {/* Cozy corner lights */}
-      <pointLight position={[20, 6, 0]} intensity={0.6} color="#FFD700" />
-      <pointLight position={[-20, 6, 0]} intensity={0.6} color="#FFD700" />
-      <pointLight position={[0, 6, 20]} intensity={0.6} color="#FFD700" />
-      <pointLight position={[0, 6, -20]} intensity={0.6} color="#FFD700" />
-      
-      {/* Soft directional light simulating window light */}
-      <directionalLight 
-        position={[10, 15, 5]} 
-        intensity={0.5} 
-        color="#FFF8DC"
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-      />
+      {/* Only chandelier lights remain - all other lighting removed */}
 
       {/* Wooden Floor */}
-      <WoodenFloor boundarySize={50} />
+      <WoodenFloor boundarySize={30} />
 
       {/* Shelves */}
       {shelves.map(shelf => (
@@ -552,7 +560,7 @@ function Scene() {
         playerHeight={1.8}
         gravity={12}
         jumpForce={5}
-        boundarySize={50}
+        boundarySize={30}
       />
 
       {/* Out of reach message */}
