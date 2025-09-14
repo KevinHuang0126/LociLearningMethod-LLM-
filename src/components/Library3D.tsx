@@ -266,9 +266,9 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
       {/* Notes on Shelves - Distributed across 3 layers */}
       {notes && notes.length > 0 ? (
         notes.map((note, index) => {
-          const booksPerShelf = 4;
-          const shelfLayer = Math.floor(index / booksPerShelf);
-          const positionOnShelf = index % booksPerShelf;
+          const maxBooksPerShelf = 16; // Increased to span entire shelf
+          const shelfLayer = Math.floor(index / maxBooksPerShelf);
+          const positionOnShelf = index % maxBooksPerShelf;
           
           // Calculate Y position based on shelf layer (0=bottom, 1=middle, 2=top)
           // Shelf surfaces are at Y: 0, 1.5, 3.0 with thickness 0.3
@@ -278,6 +278,11 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
           const yPositions = shelfSurfaceHeights.map(height => height + bookHeight/2); // Center books above shelf
           const yPos = yPositions[shelfLayer % 3] || yPositions[0];
           
+          // Calculate X position to span entire shelf width (4.1 units wide)
+          const shelfWidth = 4.1;
+          const bookSpacing = shelfWidth / maxBooksPerShelf;
+          const xPos = -shelfWidth/2 + (positionOnShelf + 0.5) * bookSpacing;
+          
           // Add slight random rotation for natural look
           const rotationY = (index * 0.1) % 0.2 - 0.1;
           
@@ -286,9 +291,9 @@ function Shelf({ shelf, notes, registerObject, isSelected = false, isReorganizeM
               <Notebook
                 note={note}
                 position={[
-                  -1.5 + positionOnShelf * 0.8,
+                  xPos,
                   yPos,
-                  -0.2 + (Math.floor(positionOnShelf / 4) * 0.1)
+                  -0.2 + (shelfLayer * 0.05) // Slight Z offset per layer to prevent overlap
                 ]}
                 registerObject={registerObject}
               />
@@ -854,7 +859,7 @@ function Scene() {
   const { camera, gl } = useThree();
   const shelves = useShelves();
   const notes = useNotes();
-  const { selectNote, openEditor } = useAppStore();
+  const { selectNote, openEditor, deleteNote } = useAppStore();
 
   // Reach distance for interaction (in units)
   const REACH_DISTANCE = 5;
@@ -901,6 +906,35 @@ function Scene() {
     }
   }, [camera, selectNote, openEditor]);
 
+  // Handle delete key for selected note
+  const handleDeleteNote = useCallback((event: KeyboardEvent) => {
+    // Only trigger if not typing in an input field
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      return;
+    }
+
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      // Cast ray from crosshair to find what we're looking at
+      raycaster.current.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const intersects = raycaster.current.intersectObjects(intersectableObjects.current, true);
+      
+      if (intersects.length > 0) {
+        const intersectedObject = intersects[0].object;
+        const noteId = intersectedObject.userData?.noteId;
+        
+        if (noteId) {
+          const distance = camera.position.distanceTo(intersects[0].point);
+          if (distance <= REACH_DISTANCE) {
+            deleteNote(noteId);
+            console.log('Deleted note:', noteId);
+          } else {
+            setOutOfReachMessage(`Too far to delete! Move closer (${distance.toFixed(1)}/${REACH_DISTANCE} units)`);
+            setTimeout(() => setOutOfReachMessage(null), 2000);
+          }
+        }
+      }
+    }
+  }, [camera, deleteNote]);
 
   // Add click listener for crosshair selection
   React.useEffect(() => {
@@ -912,8 +946,15 @@ function Scene() {
     };
 
     gl.domElement.addEventListener('click', handleClick);
-    return () => gl.domElement.removeEventListener('click', handleClick);
-  }, [gl.domElement, handleCrosshairClick]);
+    
+    // Add delete key listener
+    document.addEventListener('keydown', handleDeleteNote);
+    
+    return () => {
+      gl.domElement.removeEventListener('click', handleClick);
+      document.removeEventListener('keydown', handleDeleteNote);
+    };
+  }, [gl.domElement, handleCrosshairClick, handleDeleteNote]);
 
 
   // Group notes by shelf - FORCE all notes to the default shelf for now
